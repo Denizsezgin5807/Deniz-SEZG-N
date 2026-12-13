@@ -45,9 +45,10 @@ body.lock{overflow:hidden}
 button,input,select{font:inherit;color:inherit}
 .app{max-width:760px;margin:0 auto}
 .top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding-top:14px}
-.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.bar{display:flex;align-items:center;justify-content:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:10px}
 h1{font:700 30px/1 var(--font-display);letter-spacing:.02em;margin:0;text-transform:uppercase}
-.mon{display:flex;align-items:center;gap:4px}
+.mon{display:flex;align-items:center;gap:4px;margin-left:auto}
+#sync-dot{width:9px;height:9px;border-radius:50%;background:var(--in);flex:none}#sync-dot.busy{background:var(--warn)}#sync-dot.err{background:var(--out)}
 .mon .lab{font:600 22px/1 var(--font-display);min-width:132px;text-align:center;letter-spacing:.02em}
 .ib{width:40px;height:40px;border:1px solid var(--line);background:var(--surface);border-radius:8px;cursor:pointer;font-size:18px;line-height:1}
 /* alt sekme çubuğu: telefon uygulaması gibi */
@@ -185,7 +186,7 @@ html{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 <div class="app">
   <header class="top">
     <div class="bar">
-      <h1 id="appname" data-act="rename" role="button" tabindex="0" title="Adı değiştirmek için dokunun">Deniz Sezgin</h1>
+      <h1 id="appname" data-act="rename" role="button" tabindex="0" title="Adı değiştirmek için dokunun">Deniz Sezgin</h1><span id="sync-dot" hidden></span>
       <div class="mon">
         <button class="ib" data-act="mon" data-arg="-1" aria-label="Önceki ay">‹</button>
         <button class="lab ib" id="mlabel" data-act="mon" data-arg="today" style="width:auto;border:0;background:none" aria-label="Bu aya dön"></button>
@@ -203,7 +204,7 @@ html{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
     </nav>
   </header>
   <main id="main"></main>
-  <p class="note">Verileriniz yalnızca bu cihazda saklanır. Ayda bir yedek alın.</p>
+  <p class="note" id="note">Verileriniz yalnızca bu cihazda saklanır. Ayda bir yedek alın.</p>
 </div>
 <button class="fab" id="fab" data-act="add" data-arg="txn" aria-label="İşlem ekle" hidden>＋ İşlem</button>
 <div id="modal" hidden></div>
@@ -251,7 +252,7 @@ const appName=()=>{try{return localStorage.getItem(NAMEK)||'Deniz Sezgin'}catch(
 let _saveT=null,_saveErr=false;
 function persistNow(){
   clearTimeout(_saveT);_saveT=null;
-  try{localStorage.setItem(LSK,JSON.stringify([...S.items.values()]));if(_saveErr){_saveErr=false;refresh()}}
+  try{localStorage.setItem(LSK,JSON.stringify([...S.items.values()]));localStorage.setItem('kd_del',JSON.stringify(S.deleted||{}));if(_saveErr){_saveErr=false;refresh()}}
   catch(e){if(!_saveErr){_saveErr=true;refresh()}toast('Kaydedilemedi: cihazda yer kalmamış olabilir.')}
 }
 function persistSoon(){if(!_saveT)_saveT=setTimeout(persistNow,250)}
@@ -260,6 +261,110 @@ window.addEventListener('pagehide',()=>{if(_saveT)persistNow()});
 function loadItems(){
   try{const a=JSON.parse(localStorage.getItem(LSK)||'[]');if(Array.isArray(a))a.forEach(x=>{if(x&&typeof x.id==='string')S.items.set(x.id,x)});return true}
   catch(e){return false}
+}
+/* ---------- bulut eşitleme (GitHub'da gizli depo) ---------- */
+const SYK='kd_sync',DELK='kd_del';
+S.deleted={};try{S.deleted=JSON.parse(localStorage.getItem(DELK)||'{}')||{}}catch(e){}
+const SY={cfg:null,busy:false,again:false,last:0,err:'',t:null,lastTry:0};
+try{SY.cfg=JSON.parse(localStorage.getItem(SYK)||'null');SY.last=Number(localStorage.getItem('kd_synclast'))||0}catch(e){}
+const syncOn=()=>!!(SY.cfg&&SY.cfg.token&&SY.cfg.owner&&SY.cfg.repo);
+function b64enc(str){const b=new TextEncoder().encode(str);let s='';for(let i=0;i<b.length;i+=0x8000)s+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(s)}
+function b64dec(b64){const bin=atob(String(b64).replace(/\s/g,''));const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new TextDecoder().decode(u)}
+async function gh(path,opt,cfg){
+  const c=cfg||SY.cfg;opt=opt||{};
+  const h={'Authorization':'Bearer '+c.token,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'};
+  if(opt.body)h['Content-Type']='application/json';
+  const r=await fetch('https://api.github.com/repos/'+encodeURIComponent(c.owner)+'/'+encodeURIComponent(c.repo)+path,{method:opt.method||'GET',cache:'no-store',headers:h,body:opt.body?JSON.stringify(opt.body):undefined});
+  let j=null;try{j=await r.json()}catch(e){}
+  return {status:r.status,j};
+}
+async function pullRemote(){
+  const r=await gh('/contents/data.json');
+  if(r.status===404)return {items:[],deleted:{},sha:null};
+  if(r.status===401||r.status===403)throw new Error('auth');
+  if(r.status!==200||!r.j)throw new Error('http'+r.status);
+  let txt;
+  if(r.j.content&&r.j.encoding==='base64')txt=b64dec(r.j.content);
+  else{const b=await gh('/git/blobs/'+r.j.sha);if(b.status!==200)throw new Error('blob'+b.status);txt=b64dec(b.j.content)}
+  const d=JSON.parse(txt);
+  return {items:Array.isArray(d.items)?d.items:[],deleted:(d.deleted&&typeof d.deleted==='object')?d.deleted:{},sha:r.j.sha};
+}
+function mergeInto(remote){
+  let lc=false;const del={...S.deleted};
+  Object.entries(remote.deleted).forEach(([id,ts])=>{if(!(num(del[id])>=num(ts)))del[id]=num(ts)});
+  const rit=new Map();remote.items.forEach(x=>{if(x&&typeof x.id==='string'&&/^[\w-]{1,80}$/.test(x.id))rit.set(x.id,x)});
+  rit.forEach((x,id)=>{const l=S.items.get(id);if((!l&&!(num(del[id])>=num(x._ts)))||(l&&num(x._ts)>num(l._ts))){S.items.set(id,x);lc=true}});
+  Object.entries(del).forEach(([id,ts])=>{const l=S.items.get(id);if(l&&num(l._ts)<=ts){S.items.delete(id);lc=true}});
+  S.deleted=del;
+  let push=S.items.size!==rit.size||Object.keys(del).length!==Object.keys(remote.deleted).length;
+  if(!push)for(const [id,x] of S.items){const r=rit.get(id);if(!r||num(r._ts)!==num(x._ts)){push=true;break}}
+  return {lc,push};
+}
+async function syncNow(manual){
+  if(!syncOn())return;
+  if(SY.busy){SY.again=true;return}
+  if(navigator.onLine===false){SY.err='İnternet yok. Bağlanınca kendiliğinden eşitlenecek.';updSyncUI();return}
+  SY.busy=true;SY.lastTry=Date.now();SY.err='';updSyncUI();
+  try{
+    let done=false;
+    for(let i=0;i<4&&!done;i++){
+      const rem=await pullRemote();
+      const {lc,push}=mergeInto(rem);
+      persistNow();if(lc){_mig=false;refresh()}
+      if(!push){done=true;break}
+      const body={message:'Eşitleme · '+new Date().toLocaleString('tr-TR'),content:b64enc(JSON.stringify({app:'kasa-defteri',version:1,updated:Date.now(),items:[...S.items.values()],deleted:S.deleted}))};
+      if(rem.sha)body.sha=rem.sha;
+      const r=await gh('/contents/data.json',{method:'PUT',body});
+      if(r.status===200||r.status===201){done=true;break}
+      if(r.status===409||r.status===422)continue;
+      if(r.status===401||r.status===403)throw new Error('auth');
+      throw new Error('http'+r.status);
+    }
+    if(!done)throw new Error('conflict');
+    SY.last=Date.now();try{localStorage.setItem('kd_synclast',String(SY.last))}catch(e){}
+    if(manual)toast('Eşitlendi ✓');
+  }catch(e){
+    try{console.warn('eşitleme hatası',e)}catch(_){}
+    SY.err=e&&e.message==='auth'?'Erişim anahtarı geçersiz ya da süresi dolmuş. Hesap → Eşitleme\'den yeni anahtar girin.':'Şu an eşitlenemedi. Biraz sonra kendiliğinden tekrar denenecek.';
+    if(manual)toast(SY.err);
+  }
+  SY.busy=false;updSyncUI();
+  if(SY.again){SY.again=false;syncSoon()}
+}
+function syncSoon(){if(!syncOn())return;clearTimeout(SY.t);SY.t=setTimeout(()=>syncNow(false),2500)}
+const hhmm=t=>{const d=new Date(t);return (d.toDateString()===new Date().toDateString()?'bugün ':d.toLocaleDateString('tr-TR')+' ')+pad(d.getHours())+':'+pad(d.getMinutes())};
+function syncText(){
+  if(!syncOn())return '';
+  if(SY.busy)return 'Eşitleniyor…';
+  if(SY.err)return SY.err;
+  return SY.last?'Son eşitleme: '+hhmm(SY.last):'Henüz eşitlenmedi.';
+}
+function updSyncUI(){const e=document.getElementById('sync-st');if(e)e.textContent=syncText();const d=document.getElementById('sync-dot');if(d){d.hidden=!syncOn();d.className=SY.err?'err':SY.busy?'busy':'ok';d.title=syncText()}}
+window.addEventListener('online',()=>syncNow(false));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&syncOn()&&Date.now()-SY.lastTry>10000)syncNow(false)});
+function syncCard(){
+  if(!syncOn())return `<section class="card"><h2>Eşitleme (telefon ↔ bilgisayar)</h2><div class="r-s" style="margin-bottom:10px">Kayıtlarınızı GitHub'daki <b>gizli</b> deponuzda saklar. Telefonda eklediğiniz bilgisayarda, bilgisayarda eklediğiniz telefonda görünür. Telefon kaybolsa bile kayıtlarınız orada kalır.</div><button class="btn primary" data-act="syncsetup">Eşitlemeyi kur</button></section>`;
+  return `<section class="card"><div class="sec-h"><h2>Eşitleme</h2><span class="pill ${SY.err?'late':'paid'}">${SY.err?'Sorun var':'Açık'}</span></div><div class="r-s">Depo: <b>${esc(SY.cfg.owner)}/${esc(SY.cfg.repo)}</b> (gizli)</div><div class="r-s" id="sync-st" style="margin:6px 0 10px">${esc(syncText())}</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-act="syncnow">Şimdi eşitle</button><button class="btn" data-act="syncsetup">Anahtarı değiştir</button><button class="btn danger" data-act="syncoff">Eşitlemeyi kapat</button></div></section>`;
+}
+function openSyncSetup(){
+  const c=SY.cfg||{},hostOwner=(location.hostname.match(/^([\w-]+)\.github\.io$/i)||[])[1]||'';
+  openModal('Eşitlemeyi kur',`<div class="hint">GitHub'da açtığınız <b>gizli (Private)</b> veri deposunun adını ve GitHub'dan aldığınız erişim anahtarını yazın. Anahtar yalnızca bu cihazda saklanır, kimseyle paylaşmayın.</div>
+  ${fld('GitHub kullanıcı adı',inp('f-owner',c.owner||hostOwner,'autocomplete="off" autocapitalize="off" spellcheck="false"'),'f-owner')}
+  ${fld('Veri deposunun adı',inp('f-repo',c.repo||'deniz-sezgin-veri','autocomplete="off" autocapitalize="off" spellcheck="false"'),'f-repo')}
+  ${fld('Erişim anahtarı (github_pat_ ile başlar)',inp('f-tok','','type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="'+(c.token?'Değiştirmek için yeni anahtarı yapıştırın':'github_pat_…')+'"'),'f-tok')}`,
+  {saveLabel:'Bağlan',onSave:async()=>{
+    const cfg={owner:val('f-owner').trim(),repo:val('f-repo').trim(),token:val('f-tok').trim()||c.token||''};
+    if(!cfg.owner||!cfg.repo)return 'Kullanıcı adını ve depo adını yazın.';
+    if(!cfg.token)return 'Erişim anahtarını yapıştırın.';
+    let r;try{r=await gh('',null,cfg)}catch(e){return 'GitHub\'a ulaşılamadı. İnternet bağlantınızı kontrol edin.'}
+    if(r.status===401)return 'Anahtar geçersiz. Anahtarı eksiksiz kopyaladığınızdan emin olun.';
+    if(r.status===404||r.status===403)return 'Depo bulunamadı ya da anahtarın bu depoya izni yok. Depo adını ve anahtar ayarlarını kontrol edin.';
+    if(r.status!==200||!r.j)return 'GitHub beklenmedik bir cevap verdi ('+r.status+'). Biraz sonra tekrar deneyin.';
+    if(!r.j.private)return 'Bu depo herkese açık! Kayıtlarınızı korumak için deponun ayarlarından Private (gizli) yapın, sonra tekrar deneyin.';
+    if(r.j.permissions&&r.j.permissions.push===false)return 'Anahtarın bu depoya yazma izni yok. Anahtarda "Contents: Read and write" seçili olmalı.';
+    SY.cfg=cfg;try{localStorage.setItem(SYK,JSON.stringify(cfg))}catch(e){return 'Ayar kaydedilemedi.'}
+    SY.err='';refresh();syncNow(true);
+  }});
 }
 let _rT=null;
 function refreshSoon(){if(!_rT)_rT=setTimeout(()=>{_rT=null;refresh()},0)}
@@ -318,10 +423,11 @@ function whoList(){const o=new Set();D.accounts.concat(D.cards).forEach(x=>x.own
 
 /* ---------- kayıt ---------- */
 async function put(o){
-  const id=o.id,data=JSON.parse(JSON.stringify(o));delete data.id;
-  S.items.set(id,{...data,id});persistSoon();refreshSoon();
+  const id=o.id,data=JSON.parse(JSON.stringify(o));delete data.id;data._ts=Date.now();
+  if(S.deleted[id])delete S.deleted[id];
+  S.items.set(id,{...data,id});persistSoon();refreshSoon();syncSoon();
 }
-async function del(id){S.items.delete(id);persistSoon();refreshSoon()}
+async function del(id){S.items.delete(id);S.deleted[id]=Date.now();persistSoon();refreshSoon();syncSoon()}
 function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>{e.hidden=true},2600)}
 
 /* ---------- görünümler ---------- */
@@ -575,6 +681,7 @@ function backupCard(){
   let last=0,snz=0;try{last=Number(localStorage.getItem('kd_bk'))||0;snz=Number(localStorage.getItem('kd_bksnz'))||0}catch(e){}
   const now=Date.now();if(now<snz||(last&&now-last<30*864e5))return '';
   if(!S.items.size)return '';
+  if(syncOn()&&!SY.err&&SY.last&&now-SY.last<7*864e5)return '';
   return `<section class="card"><h2>Yedek zamanı</h2><div class="r-s" style="margin-bottom:10px">${last?'Son yedeğiniz '+Math.round((now-last)/864e5)+' gün önce.':'Henüz yedek almadınız.'} Verileriniz yalnızca bu telefonda duruyor; telefon kaybolursa ya da uygulama silinirse yedeğiniz olmadan geri gelmez. Ayda bir yedek alıp Dosyalar'a, Drive'a ya da kendinize WhatsApp/e-posta ile gönderin.</div><div style="display:flex;gap:8px"><button class="btn primary" data-act="backup">Yedek al</button><button class="btn" data-act="bksnooze">Sonra hatırlat</button></div></section>`;
 }
 function faturaCard(){
@@ -637,7 +744,7 @@ function viewYear(){
 }
 function welcomeCard(){
   if(S.items.size)return '';
-  return `<section class="card"><h2>Hoş geldiniz</h2><div class="r-s" style="margin:6px 0 12px">Eski kayıtlarınızı buraya taşımak için önce Claude'daki uygulamada Hesap sekmesinden <b>Yedek al</b> deyin. Sonra o yedek dosyasını aşağıdan seçin. Sıfırdan başlayacaksanız doğrudan işlem eklemeye geçebilirsiniz.</div><button class="btn primary" data-act="restorepick" style="width:100%">Yedekten geri yükle</button><input type="file" id="restore-file" accept=".json,application/json" hidden><div class="r-s" id="restore-msg" style="margin-top:8px"></div></section>`;
+  return `<section class="card"><h2>Hoş geldiniz</h2><div class="r-s" style="margin:6px 0 12px">Kayıtlarınızı buraya getirmek için bir yedek dosyası seçebilir ya da eşitlemeyi kurabilirsiniz. Sıfırdan başlayacaksanız doğrudan işlem eklemeye geçebilirsiniz.</div><button class="btn primary" data-act="restorepick" style="width:100%">Yedekten geri yükle</button><input type="file" id="restore-file" accept=".json,application/json" hidden><div class="r-s" id="restore-msg" style="margin-top:8px"></div><div class="r-s" style="margin:12px 0 8px">Başka bir cihazda eşitlemeyi zaten kurduysanız kayıtlarınızı oradan çekin:</div><button class="btn" data-act="syncsetup" style="width:100%">Eşitlemeyi kur</button></section>`;
 }
 function viewOzet(){
   if(S.close)return viewClose();
@@ -976,6 +1083,7 @@ function viewHesap(){
   h+='</section>'+viewStmts();
   h+=`<section class="card"><h2>Tam yedek</h2><div class="r-s" style="margin-bottom:10px">Verileriniz yalnızca bu telefonda duruyor. Tüm kayıtlarınızı tek dosyada saklayın ve dosyayı telefonun dışına (Drive, iCloud, e-posta, WhatsApp) gönderin. Yeni telefona geçtiğinizde bu dosyadan geri yüklersiniz.</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-act="backup">Yedek al</button><button class="btn" data-act="restorepick">Yedekten geri yükle</button></div><input type="file" id="restore-file" accept=".json,application/json" hidden><div class="r-s" id="restore-msg" style="margin-top:8px"></div></section>`;
   h+=`<section class="card"><h2>Excel (.xlsx)</h2><div class="r-s" style="margin-bottom:10px">${S.ym.slice(0,4)} yılı için: Aylık Matris (kategori × ay), her ayın gelir-gider sayfası, sabit ödemeler ve ödeme planları, hesaplar ve kartlar, kart borçları, alacaklar ve beklenen tahsilatlar tek dosyada, ayrı sayfalarda. Yılı üstteki ay oklarından değiştirirsiniz.</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-act="xlsx">Excel dosyası indir</button><button class="btn" data-act="export">CSV olarak dışa aktar</button></div><div class="r-s" id="xl-msg" style="margin-top:8px"></div></section>`;
+  h+=syncCard();
   h+=lockCard();
   h+=`<section class="card"><h2>Uygulama</h2><div class="r-s" style="margin-bottom:10px">Üstte görünen ad: <b>${esc(appName())}</b>. ${S.items.size} kayıt bu cihazda saklanıyor.</div><button class="btn" data-act="rename">Adı değiştir</button></section>`;
   return h;
@@ -1151,7 +1259,8 @@ function refresh(){
   derive();
   if(S.ready){setTimeout(()=>{try{migrateKirbiyik();autoPost()}catch(e){}},0)}
   $('#mlabel').textContent=ymLabel(S.ym);
-  $('#appname').textContent=appName();
+  $('#appname').textContent=appName();updSyncUI();
+  $('#note').textContent=syncOn()?'Verileriniz bu cihazda ve GitHub\'daki gizli deponuzda saklanır.':'Verileriniz yalnızca bu cihazda saklanır. Ayda bir yedek alın.';
   document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.arg===S.tab)));
   $('#fab').hidden=!(S.tab==='ozet'||S.tab==='islem');
   const v={ozet:viewOzet,islem:viewIslem,tablo:viewTablo,sabit:viewSabit,hesap:viewHesap,borc:viewBorc,nakit:viewYedek}[S.tab];
@@ -1317,8 +1426,8 @@ async function restoreFrom(file){
     const items=(j&&j.app==='kasa-defteri'&&Array.isArray(j.items)?j.items:[]).filter(x=>x&&typeof x.id==='string'&&/^[\w-]{1,80}$/.test(x.id)&&BK_KINDS.includes(x.kind));
     if(!items.length){if(msg())msg().textContent='Bu dosya geçerli bir yedek değil.';return}
     if(S.items.size&&!confirm(items.length+' kayıt yüklenecek. Aynı kayıtlar yedektekiyle değiştirilir, bu telefonda yeni eklediğiniz kayıtlar korunur. Devam edilsin mi?'))return;
-    items.forEach(x=>{S.items.set(x.id,JSON.parse(JSON.stringify(x)))});
-    persistNow();_mig=false;refresh();
+    const now=Date.now();items.forEach(x=>{const y=JSON.parse(JSON.stringify(x));y._ts=now;delete S.deleted[y.id];S.items.set(y.id,y)});
+    persistNow();_mig=false;refresh();syncSoon();
     toast(items.length+' kayıt geri yüklendi');
   }catch(e){if(msg())msg().textContent='Geri yükleme başarısız: dosya okunamadı.'}
 }
@@ -1364,6 +1473,9 @@ document.addEventListener('click',async ev=>{
   const a=el.dataset.act,id=el.dataset.id,arg=el.dataset.arg;
   if(a==='tab'){S.tab=arg;S.stmt='';S.close=false;S.yearv=false;if(arg==='borc')S.person='';refresh();window.scrollTo(0,0)}
   else if(a==='rename')openRename();
+  else if(a==='syncsetup')openSyncSetup();
+  else if(a==='syncnow')syncNow(true);
+  else if(a==='syncoff'){if(confirm('Eşitleme kapatılsın mı? Bu cihazdaki kayıtlar silinmez, sadece artık diğer cihazla eşitlenmez.')){SY.cfg=null;SY.err='';try{localStorage.removeItem(SYK)}catch(e){}refresh();toast('Eşitleme kapatıldı')}}
   else if(a==='person'){S.person=id;refresh();window.scrollTo(0,0)}
   else if(a==='pback'){S.person='';refresh();window.scrollTo(0,0)}
   else if(a==='addentry')openEntry({personId:S.person,etype:arg})
@@ -1453,6 +1565,7 @@ S.db=(()=>{try{localStorage.setItem('kd_t','1');localStorage.removeItem('kd_t');
 if(S.db)loadItems();
 S.ready=true;
 refresh();
+if(syncOn())setTimeout(()=>syncNow(false),300);
 try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
 if('serviceWorker' in navigator&&location.protocol!=='file:'){
   const hadCtrl=!!navigator.serviceWorker.controller;let reloaded=false;
