@@ -1154,8 +1154,9 @@ function viewBorc(){
   const al=bal.filter(b=>b.p.dir!=='borc').reduce((s,b)=>s+b.left,0),bo=bal.filter(b=>b.p.dir==='borc').reduce((s,b)=>s+b.left,0);
   let h=`<div class="tiles"><div class="card"><span class="lbl">Bana borçlu</span><b class="in">${money(al)}</b></div><div class="card"><span class="lbl">Benim borcum</span><b class="${bo>0?'out':''}">${money(bo)}</b></div></div>`;
   h+=expectCard(0)+doneExpCard();
+  h+=`<button class="btn primary" data-act="dquick" style="min-height:52px;font-size:16px">＋ Alacak / borç kaydı ekle</button>`;
   h+=`<section class="card"><div class="sec-h"><h2>Kişiler</h2><button class="btn small primary" data-act="add" data-arg="person">＋ Kişi</button></div>`;
-  h+=D.persons.length?bal.map(b=>{const pct=b.given?Math.min(Math.max(b.back/b.given,0),1):0,borc=b.p.dir==='borc';return `<div class="row" data-act="person" data-id="${esc(b.p.id)}" role="button" tabindex="0" style="cursor:pointer"><div class="r-main"><div class="r-t">${esc(b.p.name)}</div><div class="r-s">${borc?'Ben borçluyum · Alınan ':'Bana borçlu · Verilen '}${money(b.given)} · Geri ödenen ${money(b.back)}</div><div class="track"><div class="fill" style="width:${pct*100}%"></div></div></div><div class="r-r"><span>${money(b.left)}</span><span class="r-s">%${Math.round(pct*100)} ödendi</span></div></div>`}).join(''):'<div class="muted" style="padding:6px 0">Size borcu olan ya da borçlu olduğunuz kişileri ekleyin. Verilen parayı ve geri ödemeleri tek tek kaydedin, kalan tutar otomatik hesaplanır.</div>';
+  h+=D.persons.length?bal.map(b=>{const pct=b.given?Math.min(Math.max(b.back/b.given,0),1):0,borc=b.p.dir==='borc';return `<div class="row" data-act="person" data-id="${esc(b.p.id)}" role="button" tabindex="0" style="cursor:pointer"><div class="r-main"><div class="r-t">${esc(b.p.name)}</div><div class="r-s">${borc?'Ben borçluyum · Alınan ':'Bana borçlu · Verilen '}${money(b.given)} · Geri ödenen ${money(b.back)}</div><div class="track"><div class="fill" style="width:${pct*100}%"></div></div></div><div class="r-r"><span>${money(b.left)}</span><span class="r-s">%${Math.round(pct*100)} ödendi</span><button class="btn small" data-act="dquick" data-id="${esc(b.p.id)}">＋ Kayıt</button></div></div>`}).join(''):'<div class="muted" style="padding:6px 0">Size borcu olan ya da borçlu olduğunuz kişileri ekleyin. Verilen parayı ve geri ödemeleri tek tek kaydedin, kalan tutar otomatik hesaplanır.</div>';
   return h+'</section>';
 }
 function viewPerson(p){
@@ -1190,6 +1191,28 @@ function openEntry(x){
       const back=document.querySelector('input[name=etype]:checked').value==='back';
       await put({...keep(x),id:x.id||nid('den'),kind:'dentry',personId:p.id,amount:back?-amt:amt,date,note:val('f-note').trim(),created:x.created||Date.now()});
     }});
+}
+function openQuickEntry(pid){
+  const ps=D.persons,has=ps.length>0,p0=ps.find(p=>p.id===pid);
+  const sel=has?fld('Kim',`<select id="f-per">${ps.map(p=>opt(p.id,p.name+(p.dir==='borc'?' (ben borçluyum)':' (bana borçlu)'),p0?p0.id:ps[0].id)).join('')}<option value="__new">＋ Yeni kişi ekle…</option></select>`,'f-per'):'';
+  openModal('Alacak / borç kaydı',`${sel}
+    <div id="newper"${has?' hidden':''}>${fld('Yeni kişinin adı',inp('f-pname','','autocomplete="off" placeholder="Örn. Babam"'),'f-pname')}${radio('pdir',[['alacak','Bana borçlu'],['borc','Ben borçluyum']],'alacak','two2')}</div>
+    ${radio('etype',[['give','Borç (verdim / aldım)'],['back','Geri ödeme']],'give','two2')}
+    ${fld('Tutar (₺)',inp('f-amt','','inputmode="decimal" autocomplete="off" placeholder="0"'),'f-amt')}
+    ${fld('Tarih',inp('f-date',todayStr(),'type="date"'),'f-date')}
+    ${fld('Açıklama',inp('f-note','','autocomplete="off" placeholder="Örn. Elektrik faturasını ben ödedim"'),'f-note')}
+    <div class="hint"><b>Borç:</b> babanıza para verdiyseniz ya da onun yerine bir şey ödediyseniz. <b>Geri ödeme:</b> size parayı geri verdiyse.</div>`,
+    {saveLabel:'Kaydet',onSave:async()=>{
+      const amt=parseAmt(val('f-amt')),date=val('f-date');
+      let per=has?val('f-per'):'__new';
+      if(per==='__new'){const n=val('f-pname').trim();if(!n)return 'Kişinin adını yazın.'}
+      if(!(amt>0))return 'Tutarı girin.';if(!date)return 'Tarihi seçin.';
+      if(per==='__new'){per=nid('per');await put({id:per,kind:'person',name:val('f-pname').trim(),dir:document.querySelector('input[name=pdir]:checked').value,created:Date.now()})}
+      const back=document.querySelector('input[name=etype]:checked').value==='back';
+      await put({id:nid('den'),kind:'dentry',personId:per,amount:back?-amt:amt,date,note:val('f-note').trim(),created:Date.now()});
+      toast('Kaydedildi');
+    }});
+  const s=document.getElementById('f-per');if(s)s.addEventListener('change',()=>{document.getElementById('newper').hidden=s.value!=='__new'});
 }
 /* ---------- yıllık geniş tablo ---------- */
 const mfmt=new Intl.NumberFormat('tr-TR',{maximumFractionDigits:0});
@@ -1470,7 +1493,8 @@ function refresh(){
   $('#appname').textContent=appName();updSyncUI();updThemeBtn();
   $('#note').textContent=syncOn()?'Verileriniz bu cihazda ve GitHub\'daki gizli deponuzda saklanır.':'Verileriniz yalnızca bu cihazda saklanır. Ayda bir yedek alın.';
   document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.arg===S.tab)));
-  $('#fab').hidden=!(S.tab==='ozet'||S.tab==='islem');
+  const fb=$('#fab'),fbD=S.tab==='borc';fb.hidden=!(S.tab==='ozet'||S.tab==='islem'||fbD);
+  fb.dataset.act=fbD?'dquick':'add';fb.textContent=fbD?'＋ Kayıt':'＋ İşlem';if(fbD&&S.person)fb.dataset.id=S.person;else delete fb.dataset.id;
   const v={ozet:viewOzet,islem:viewIslem,tablo:viewTablo,sabit:viewSabit,hesap:viewHesap,borc:viewBorc,nakit:viewYedek}[S.tab];
   const banner=!S.db?'<div class="banner">Bu tarayıcı veri saklamaya izin vermiyor (gizli sekme olabilir). Girdikleriniz sayfayı kapatınca kaybolur.</div>':_saveErr?'<div class="banner">Son değişiklikler kaydedilemedi: cihazda yer kalmamış olabilir. Hemen Hesap sekmesinden yedek alın.</div>':'';
   $('#main').classList.toggle('multi',['ozet','sabit','hesap','borc','nakit'].includes(S.tab)&&!S.stmt);
@@ -1688,6 +1712,7 @@ document.addEventListener('click',async ev=>{
   else if(a==='syncoff'){if(confirm('Eşitleme kapatılsın mı? Bu cihazdaki kayıtlar silinmez, sadece artık diğer cihazla eşitlenmez.')){SY.cfg=null;SY.err='';try{localStorage.removeItem(SYK)}catch(e){}refresh();toast('Eşitleme kapatıldı')}}
   else if(a==='person'){S.person=id;refresh();window.scrollTo(0,0)}
   else if(a==='pback'){S.person='';refresh();window.scrollTo(0,0)}
+  else if(a==='dquick')openQuickEntry(id||'')
   else if(a==='addentry')openEntry({personId:S.person,etype:arg})
   else if(a==='planpay'){const [fid,ym]=id.split('|'),f=S.items.get(fid);if(!f)return;const t=todayStr(),due=dueDate(ym,f.day);
     const paid=[...S.items.values()].filter(x=>x.kind==='txn'&&x.type==='out'&&(x.fixedId===fid||(f.category&&x.category===f.category))&&(x.ym||String(x.date).slice(0,7))===ym).reduce((q,x)=>q+(Number(x.amount)||0),0);
