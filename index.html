@@ -2,7 +2,8 @@
 <title>Deniz Sezgin</title>
 <meta name="description" content="Kişisel gelir gider defteri. Veriler yalnızca bu cihazda saklanır.">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#0b5c8f">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#edf0f2">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e141a">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -38,7 +39,7 @@
 }
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--ink);font:15px/1.45 var(--font-body);
-  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 120px}
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 calc(150px + env(safe-area-inset-bottom,0px))}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:20;background:var(--bg)}
 body.lock{overflow:hidden}
 button,input,select{font:inherit;color:inherit}
@@ -49,9 +50,14 @@ h1{font:700 30px/1 var(--font-display);letter-spacing:.02em;margin:0;text-transf
 .mon{display:flex;align-items:center;gap:4px}
 .mon .lab{font:600 22px/1 var(--font-display);min-width:132px;text-align:center;letter-spacing:.02em}
 .ib{width:40px;height:40px;border:1px solid var(--line);background:var(--surface);border-radius:8px;cursor:pointer;font-size:18px;line-height:1}
-.tabs{display:grid;grid-template-columns:repeat(7,1fr);border-bottom:1px solid var(--line)}
-.tabs button{background:none;border:0;padding:11px 0 10px;font-size:12px;font-weight:600;color:var(--muted);cursor:pointer;white-space:nowrap;border-bottom:3px solid transparent;margin-bottom:-1px}
-.tabs button[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent)}
+/* alt sekme çubuğu: telefon uygulaması gibi */
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:25;display:grid;grid-template-columns:repeat(7,1fr);background:color-mix(in srgb,var(--surface) 92%,transparent);-webkit-backdrop-filter:saturate(180%) blur(16px);backdrop-filter:saturate(180%) blur(16px);border-top:1px solid var(--line);padding:6px max(4px,env(safe-area-inset-left,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(4px,env(safe-area-inset-right,0px))}
+.tabs button{background:none;border:0;padding:4px 0 2px;font-size:10.5px;font-weight:600;color:var(--muted);cursor:pointer;white-space:nowrap;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;border-radius:10px}
+.tabs button svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s}
+.tabs button[aria-selected="true"]{color:var(--accent)}
+.tabs button[aria-selected="true"] svg{stroke-width:2.3;transform:translateY(-1px)}
+.top{padding-bottom:10px;border-bottom:1px solid var(--line)}
+@media (min-width:820px){.tabs{max-width:760px;margin:0 auto;border:1px solid var(--line);border-radius:16px 16px 0 0}}
 #main{display:flex;flex-direction:column;gap:14px;padding-top:14px}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
 .lbl{font-size:12px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
@@ -126,7 +132,7 @@ h2{font:600 20px/1.1 var(--font-display);letter-spacing:.03em;text-transform:upp
 .empty .btn{margin-top:14px}
 .banner{background:var(--warn-bg);color:var(--warn);border-radius:8px;padding:10px 14px;font-size:13px;font-weight:500}
 .note{font-size:12px;color:var(--muted);text-align:center;padding:8px 0}
-.fab{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:6;min-height:54px;padding:0 22px;border-radius:27px;border:0;background:var(--accent);color:var(--on-accent);font-weight:600;font-size:16px;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.28)}
+.fab{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:24;min-height:56px;min-width:56px;padding:0 20px;border-radius:28px;border:0;background:var(--accent);color:var(--on-accent);font-weight:600;font-size:16px;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.28)}
 #modal{position:fixed;inset:0;z-index:30;background:rgba(8,14,20,.55);display:flex;align-items:flex-end;justify-content:center}
 .sheet{background:var(--surface);width:100%;max-width:520px;max-height:92%;overflow:auto;border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 @media (min-width:640px){#modal{align-items:center}.sheet{border-radius:16px}}
@@ -135,11 +141,19 @@ h2{font:600 20px/1.1 var(--font-display);letter-spacing:.03em;text-transform:upp
 .x{width:40px;height:40px;border:0;background:var(--surface2);border-radius:8px;cursor:pointer}
 .fld{display:flex;flex-direction:column;gap:5px;margin-top:12px}
 .fld label{font-size:13px;font-weight:600;color:var(--muted)}
-.fld input,.fld select{min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:16px;width:100%}
+.fld input,.fld select{min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:16px;width:100%;min-width:0;max-width:100%}
+.fld{min-width:0}
+input[type=date],input[type=month]{-webkit-appearance:none;appearance:none;display:block;text-align:left;line-height:44px}
+/* dokunma hissi */
+html{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.btn,.chip,.ib,.fab,.pill,.tabs button{transition:transform .08s,opacity .08s}
+.btn:active,.chip:active,.ib:active,.fab:active,.tabs button:active{transform:scale(.96);opacity:.85}
+.card{border-radius:14px}
+.hero{background:linear-gradient(160deg,var(--surface) 55%,color-mix(in srgb,var(--accent) 10%,var(--surface)))}
 .fld input[type=checkbox]{width:22px;min-height:22px;height:22px}
 .fld.chk{flex-direction:row;align-items:center;gap:10px}
 .hint{font-size:12px;color:var(--muted)}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
 .seg{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-top:6px}
 .seg.col1{grid-template-columns:1fr}
 .seg.col1 label+label span{border-top:1px solid var(--line)}
@@ -153,7 +167,7 @@ h2{font:600 20px/1.1 var(--font-display);letter-spacing:.03em;text-transform:upp
 .actions .sp{flex:1}
 .err{color:var(--out);font-size:13px;margin-top:10px;min-height:0}
 [hidden]{display:none!important}
-#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:14px;z-index:40;max-width:90%}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(150px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:14px;z-index:40;max-width:90%}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media (prefers-reduced-motion:no-preference){.fill{transition:width .3s}}
 .mx{overflow-x:auto}
@@ -179,19 +193,19 @@ h2{font:600 20px/1.1 var(--font-display);letter-spacing:.03em;text-transform:upp
       </div>
     </div>
     <nav class="tabs" role="tablist">
-      <button role="tab" data-act="tab" data-arg="ozet">Özet</button>
-      <button role="tab" data-act="tab" data-arg="islem">İşlemler</button>
-      <button role="tab" data-act="tab" data-arg="tablo">Tablo</button>
-      <button role="tab" data-act="tab" data-arg="sabit">Sabit</button>
-      <button role="tab" data-act="tab" data-arg="hesap">Hesap</button>
-      <button role="tab" data-act="tab" data-arg="borc">Alacak</button>
-      <button role="tab" data-act="tab" data-arg="nakit">Birikim</button>
+      <button role="tab" data-act="tab" data-arg="ozet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>Özet</button>
+      <button role="tab" data-act="tab" data-arg="islem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg>İşlemler</button>
+      <button role="tab" data-act="tab" data-arg="tablo"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/></svg>Tablo</button>
+      <button role="tab" data-act="tab" data-arg="sabit"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M8 14h3M8 17h6"/></svg>Sabit</button>
+      <button role="tab" data-act="tab" data-arg="hesap"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>Hesap</button>
+      <button role="tab" data-act="tab" data-arg="borc"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.3-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 010 7M18.5 14.8c1.6.8 2.6 2.6 3 5.2"/></svg>Alacak</button>
+      <button role="tab" data-act="tab" data-arg="nakit"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>Birikim</button>
     </nav>
   </header>
   <main id="main"></main>
   <p class="note">Verileriniz yalnızca bu cihazda saklanır. Ayda bir yedek alın.</p>
 </div>
-<button class="fab" id="fab" data-act="add" data-arg="txn" hidden>＋ İşlem ekle</button>
+<button class="fab" id="fab" data-act="add" data-arg="txn" aria-label="İşlem ekle" hidden>＋ İşlem</button>
 <div id="modal" hidden></div>
 <div id="toast" hidden></div>
 
@@ -635,9 +649,9 @@ function viewOzet(){
   if(S.ym===curYm)D.cards.forEach(c=>{const d=BAL.card[c.id].v;if(d>0.5&&c.dueDay){const date=dueDate(S.ym,c.dueDay);dues.push({date,title:c.name+' kart ödemesi',sub:'Son ödeme günü',amount:d,late:date<todayStr(),act:'cardpay',id:c.id,btn:'Öde'})}});
   dues.sort((a,b)=>a.date.localeCompare(b.date));
   const totAcc=Object.values(BAL.acc).reduce((s,e)=>s+e.v,0),totDebt=Object.values(BAL.card).reduce((s,e)=>s+Math.max(e.v,0),0);
-  let h=welcomeCard()+qeForm(S.ym)+alertCards()+`<section class="card hero"><div class="lbl">Net · ${ymLabel(S.ym)}</div><div class="big ${net<0?'out':''}">${money(net)}</div>
+  let h=welcomeCard()+`<section class="card hero"><div class="lbl">Net · ${ymLabel(S.ym)}</div><div class="big ${net<0?'out':''}">${money(net)}</div>
   <div class="two"><div><span class="lbl">Gelir</span><b class="in">${money(inc)}</b></div><div><span class="lbl">Gider</span><b class="out">${money(exp)}</b></div></div>
-  ${cmpLine()}${(pOut||pIn)?`<div class="foot"><span>Bekleyen sabit ödeme <b>${money(pOut)}</b></span>${pIn?`<span>Beklenen sabit gelir <b>${money(pIn)}</b></span>`:''}<span>Sabitler bitince net <b>${money(net+pIn-pOut)}</b></span></div>`:''}</section>`;
+  ${cmpLine()}${(pOut||pIn)?`<div class="foot"><span>Bekleyen sabit ödeme <b>${money(pOut)}</b></span>${pIn?`<span>Beklenen sabit gelir <b>${money(pIn)}</b></span>`:''}<span>Sabitler bitince net <b>${money(net+pIn-pOut)}</b></span></div>`:''}</section>`+qeForm(S.ym)+alertCards();
   if(D.reserve.length){const rb=reserveBal();h+=`<section class="card" data-act="tab" data-arg="nakit" role="button" tabindex="0" style="cursor:pointer"><div class="sec-h"><h2>Evdeki birikim</h2><span class="r-s">Aç ›</span></div><div class="two"><div><span class="lbl">Türk lirası</span><b>${money(rb.TL)}</b></div><div><span class="lbl">Dolar · Euro</span><b style="font-size:16px">${fmtU('USD',rb.USD)} · ${fmtU('EUR',rb.EUR)}</b></div></div></section>`}
   h+=kartPlanCard();
   h+=faturaCard();
