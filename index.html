@@ -1769,9 +1769,31 @@ const PINK='kd_pin';
 const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
 const lsSet=(k,v)=>{try{if(v==null)localStorage.removeItem(k);else localStorage.setItem(k,v);return true}catch(e){return false}};
 async function pinHash(p){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('kd:'+p));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+/* ---------- Face ID / Touch ID / Windows Hello (cihazın kendi kilidi) ---------- */
+const BIOK='kd_bio';
+const b64u=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const ub64=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u};
+let BIO_OK=null;
+async function bioAvail(){if(BIO_OK!==null)return BIO_OK;try{BIO_OK=!!(window.PublicKeyCredential&&await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())}catch(e){BIO_OK=false}return BIO_OK}
+bioAvail().then(()=>{if(S.tab==='hesap')refreshSoon()});
+const isApple=/iPhone|iPad|Mac/.test(navigator.userAgent);
+const bioName=()=>/iPhone|iPad/.test(navigator.userAgent)?'Face ID':isApple?'Touch ID':/Windows/.test(navigator.userAgent)?'Windows Hello':'parmak izi / yüz';
+async function bioSetup(){
+  try{
+    const c=await navigator.credentials.create({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rp:{name:appName()},user:{id:crypto.getRandomValues(new Uint8Array(16)),name:appName()+' kilit',displayName:appName()+' kilit'},
+      pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'discouraged'},timeout:60000,attestation:'none'}});
+    if(!c)throw new Error('none');
+    lsSet(BIOK,b64u(c.rawId));toast(bioName()+' açıldı');refresh();
+  }catch(e){toast(e&&e.name==='NotAllowedError'?'İptal edildi.':bioName()+' bu cihazda açılamadı.')}
+}
+async function bioCheck(){
+  const id=lsGet(BIOK);if(!id)return false;
+  try{const r=await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),allowCredentials:[{type:'public-key',id:ub64(id),transports:['internal','hybrid']}],userVerification:'required',timeout:60000}});return !!r}
+  catch(e){return false}
+}
 function lockCard(){
   const on=!!lsGet(PINK);
-  return `<section class="card"><h2>Ekran kilidi</h2><div class="r-s" style="margin-bottom:10px">Uygulamayı açarken ve bir dakikadan uzun arka planda kaldıktan sonra PIN sorar. Telefonu başkası eline alırsa verilerinizi göstermemek içindir. PIN yalnızca bu cihazda saklanır.</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="setpin">${on?'PIN değiştir':'PIN koy'}</button>${on?'<button class="btn danger" data-act="rmpin">PIN\'i kaldır</button>':''}</div></section>`;
+  return `<section class="card"><h2>Ekran kilidi</h2><div class="r-s" style="margin-bottom:10px">Uygulamayı açarken ve bir dakikadan uzun arka planda kaldıktan sonra PIN sorar. Telefonu başkası eline alırsa verilerinizi göstermemek içindir. PIN yalnızca bu cihazda saklanır.</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="setpin">${on?'PIN değiştir':'PIN koy'}</button>${on?'<button class="btn danger" data-act="rmpin">PIN\'i kaldır</button>':''}</div>${on&&BIO_OK?`<div style="border-top:1px solid var(--line);margin-top:12px;padding-top:12px"><div class="r-s" style="margin-bottom:8px">${lsGet(BIOK)?bioName()+' açık: kilit ekranında PIN yerine '+bioName()+' ile açabilirsiniz. PIN yine de çalışır.':'PIN yazmak yerine '+bioName()+' ile açın.'}</div>${lsGet(BIOK)?`<button class="btn" data-act="biooff">${bioName()} ile açmayı kapat</button>`:`<button class="btn primary" data-act="bioon">${bioName()} ile açmayı etkinleştir</button>`}</div>`:''}</section>`;
 }
 function openSetPin(){
   openModal('Ekran kilidi PIN',`${fld('Yeni PIN (4–6 rakam)',inp('f-pin','','type="password" inputmode="numeric" autocomplete="off" maxlength="6"'),'f-pin')}${fld('PIN tekrar',inp('f-pin2','','type="password" inputmode="numeric" autocomplete="off" maxlength="6"'),'f-pin2')}`,
@@ -1780,21 +1802,22 @@ function openSetPin(){
 }
 function openRmPin(){
   openModal('PIN\'i kaldır',`${fld('Mevcut PIN',inp('f-pin','','type="password" inputmode="numeric" autocomplete="off" maxlength="6"'),'f-pin')}`,
-  {onSave:async()=>{if(await pinHash(val('f-pin'))!==lsGet(PINK))return 'PIN yanlış.';lsSet(PINK,null);toast('PIN kaldırıldı');refresh()}});
+  {onSave:async()=>{if(await pinHash(val('f-pin'))!==lsGet(PINK))return 'PIN yanlış.';lsSet(PINK,null);lsSet(BIOK,null);toast('PIN kaldırıldı');refresh()}});
 }
 let lockEl=null,hiddenAt=0,badTries=0;
 function showLock(){
   if(!lsGet(PINK)||lockEl)return;
   lockEl=document.createElement('div');
   lockEl.style.cssText='position:fixed;inset:0;z-index:9999;background:var(--bg);color:var(--fg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px';
-  lockEl.innerHTML='<div style="font:600 28px var(--font-display);text-transform:uppercase">'+esc(appName())+'</div><div class="r-s">PIN girin</div><input id="lk-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="6" style="width:200px;min-height:52px;text-align:center;font-size:24px;letter-spacing:.3em;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--fg)"><button class="btn primary" id="lk-go" style="width:200px">Aç</button><div class="r-s" id="lk-msg" style="min-height:20px"></div><button class="btn small" id="lk-reset" hidden>PIN\'i sıfırla</button>';
+  lockEl.innerHTML='<div style="font:600 28px var(--font-display);text-transform:uppercase">'+esc(appName())+'</div><div class="r-s">PIN girin</div><input id="lk-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="6" style="width:200px;min-height:52px;text-align:center;font-size:24px;letter-spacing:.3em;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--fg)"><button class="btn primary" id="lk-go" style="width:200px">Aç</button>'+(lsGet(BIOK)?'<button class="btn" id="lk-bio" style="width:200px">'+bioName()+' ile aç</button>':'')+'<div class="r-s" id="lk-msg" style="min-height:20px"></div><button class="btn small" id="lk-reset" hidden>PIN\'i sıfırla</button>';
   document.body.appendChild(lockEl);
   const inpEl=lockEl.querySelector('#lk-pin'),msg=lockEl.querySelector('#lk-msg');
   const tryOpen=async()=>{if(await pinHash(inpEl.value)===lsGet(PINK)){lockEl.remove();lockEl=null;badTries=0}else{badTries++;inpEl.value='';msg.textContent='PIN yanlış.';if(badTries>=3)lockEl.querySelector('#lk-reset').hidden=false}};
   lockEl.querySelector('#lk-go').addEventListener('click',tryOpen);
+  const bb=lockEl.querySelector('#lk-bio');if(bb)bb.addEventListener('click',async()=>{if(await bioCheck()){if(lockEl){lockEl.remove();lockEl=null;badTries=0}}else msg.textContent=bioName()+' doğrulanamadı. PIN girin.'});
   inpEl.addEventListener('keydown',e=>{if(e.key==='Enter')tryOpen()});
-  lockEl.querySelector('#lk-reset').addEventListener('click',()=>{lsSet(PINK,null);lockEl.remove();lockEl=null;badTries=0;refresh()});
-  setTimeout(()=>inpEl.focus(),50);
+  lockEl.querySelector('#lk-reset').addEventListener('click',()=>{lsSet(PINK,null);lsSet(BIOK,null);lockEl.remove();lockEl=null;badTries=0;refresh()});
+  if(!lsGet(BIOK))setTimeout(()=>inpEl.focus(),50);
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)hiddenAt=Date.now();else if(hiddenAt&&Date.now()-hiddenAt>60000)showLock()});
 showLock();
@@ -1874,6 +1897,8 @@ document.addEventListener('click',async ev=>{
   else if(a==='backup')backupAll();
   else if(a==='restorepick'){const f=document.getElementById('restore-file');if(f)f.click()}
   else if(a==='setpin')openSetPin();
+  else if(a==='bioon')bioSetup();
+  else if(a==='biooff'){lsSet(BIOK,null);toast(bioName()+' kapatıldı');refresh()}
   else if(a==='rmpin')openRmPin();
   else if(a==='allm'){S.allm=!S.allm;refresh()}
   else if(a==='clear'){S.q='';S.cat='';S.filter='all';S.unc=false;refresh()}
