@@ -688,13 +688,26 @@ function faturaPay(id){
 
 /* ---------- kart ödeme hesabı ve yedek hatırlatması ---------- */
 function kartPlanCard(){
-  const cs=D.cards.map(c=>({c,debt:BAL.card[c.id]?BAL.card[c.id].v:0,n:nextCardDue(c)})).filter(e=>e.debt>0.5);
-  if(!cs.length)return '';
-  const need=cs.reduce((a,e)=>a+e.debt,0),have=Object.values(BAL.acc).reduce((a,e)=>a+e.v,0),diff=have-need;
-  return `<section class="card"><div class="sec-h"><h2>Kart ödemesi</h2><b class="out">${money(need)}</b></div>
-  <div class="r-s" style="margin-bottom:6px">Kartlara ödenecek toplam. Hesaplarınızdaki para ${money(have)}.</div>
-  ${cs.map(e=>`<div class="row"><div class="r-main"><div class="r-t">${esc(e.c.name)}</div>${e.n?`<div class="r-s">Son ödeme ${fmtD(e.n.d)} · ${e.n.days===0?'bugün':e.n.days+' gün kaldı'}</div>`:''}</div><div class="r-r"><span class="out">${money(e.debt)}</span></div></div>`).join('')}
-  <div class="row" style="border-top:1px solid var(--line);margin-top:6px"><div class="r-main"><b>${diff>=0?'Hesaplarınız yeter':'Hesaplarınızda eksik'}</b></div><div class="r-r"><b class="${diff>=0?'in':'out'}">${diff>=0?'+':'−'}${money(Math.abs(diff))}</b></div></div></section>`;
+  if(!D.cards.length)return `<section class="card"><div class="sec-h"><h2>Kart borçları</h2><button class="btn small primary" data-act="add" data-arg="card">＋ Kart</button></div><div class="r-s">Kredi kartlarınızı ekleyin; toplam borcunuzu burada görür, buradan değiştirirsiniz.</div></section>`;
+  const cs=D.cards.map(c=>({c,debt:BAL.card[c.id]?BAL.card[c.id].v:0,n:nextCardDue(c)})).sort((a,b)=>b.debt-a.debt);
+  const need=cs.reduce((a,e)=>a+Math.max(e.debt,0),0),have=Object.values(BAL.acc).reduce((a,e)=>a+e.v,0),diff=have-need;
+  return `<section class="card"><div class="sec-h"><h2>Kart borçları</h2><div style="display:flex;align-items:center;gap:10px"><b class="${need>0.5?'out':''}">${money(need)}</b><button class="btn small primary" data-act="add" data-arg="card">＋ Kart</button></div></div>
+  <div class="r-s" style="margin-bottom:6px">Kartlara ödenecek toplam. Hesaplarınızdaki para ${money(have)}. Kart adına dokunarak adını, limitini değiştirebilir ya da kartı silebilirsiniz.</div>
+  ${cs.map(e=>`<div class="row"><div class="r-main" data-act="edit" data-id="${esc(e.c.id)}" role="button" tabindex="0" style="cursor:pointer"><div class="r-t">${esc(e.c.name)} <span class="muted" style="font-size:12px">✎</span></div><div class="r-s">${e.n?'Son ödeme '+fmtD(e.n.d)+' · '+(e.n.days===0?'bugün':e.n.days+' gün kaldı'):'Son ödeme günü girilmedi'}</div></div><div class="r-r"><span class="${e.debt>0.5?'out':''}">${money(e.debt)}</span><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="btn small" data-act="carddebt" data-id="${esc(e.c.id)}">Borcu değiştir</button>${e.debt>0.5?`<button class="btn small" data-act="cardpay" data-id="${esc(e.c.id)}">Öde</button>`:''}</div></div></div>`).join('')}
+  ${need>0.5?`<div class="row" style="border-top:1px solid var(--line);margin-top:6px"><div class="r-main"><b>${diff>=0?'Hesaplarınız yeter':'Hesaplarınızda eksik'}</b></div><div class="r-r"><b class="${diff>=0?'in':'out'}">${diff>=0?'+':'−'}${money(Math.abs(diff))}</b></div></div>`:''}</section>`;
+}
+function openCardDebt(c){
+  if(!c)return;const cur=BAL.card[c.id]?BAL.card[c.id].v:num(c.debt);
+  openModal(c.name+' · toplam borç',
+    `${fld('Bugünkü toplam borç (₺)',inp('f-debt',amtStr(Math.round(cur*100)/100),'inputmode="decimal" placeholder="0"'),'f-debt')}
+    <div class="hint">Şu an görünen borç: <b>${money(cur)}</b>. Bankanın gösterdiği güncel toplam borcu yazın. Bundan sonraki kart harcamaları borca eklenir, ödemeler düşer.</div>`,
+    {onSave:async()=>{
+      const v=val('f-debt').trim()===''?0:parseAmt(val('f-debt'));
+      if(isNaN(v))return 'Geçerli bir tutar yazın.';
+      const now=BAL.card[c.id]?BAL.card[c.id].v:num(c.debt);
+      await put({...c,debt:Math.round((num(c.debt)+(v-now))*100)/100});
+      toast('Borç güncellendi');
+    }});
 }
 function backupCard(){
   if(!S.dl)return '';
@@ -1098,7 +1111,7 @@ function viewHesap(){
   if(D.cards.some(c=>num(c.limit)>0)){const tl=D.cards.reduce((a,c)=>a+num(c.limit),0),td=D.cards.reduce((a,c)=>a+Math.max(BAL.card[c.id].v,0),0);h+=`<div class="two" style="margin:6px 0 10px"><div><span class="lbl">Toplam limit</span><b>${money(tl)}</b></div><div><span class="lbl">Kullanılabilir</span><b class="${tl-td<0?'out':'in'}">${money(tl-td)}</b></div></div>`}
   h+=D.cards.length?D.cards.map(c=>{
     const debt=BAL.card[c.id].v,lim=num(c.limit),use=lim?Math.min(Math.max(debt/lim,0),1):0,nd=nextCardDue(c);
-    return `<div class="row"><div class="r-main" data-act="edit" data-id="${esc(c.id)}" role="button" tabindex="0" style="cursor:pointer"><div class="r-t">${esc(c.name)}</div><div class="r-s">${c.cutDay?'Kesim '+Number(c.cutDay)+' · ':''}${c.dueDay?'Son ödeme '+Number(c.dueDay)+'. gün'+(nd?(nd.days===0?' · <b class="out">bugün</b>':' · <span class="'+(nd.days<=3&&debt>0.5?'out':'')+'">'+nd.days+' gün kaldı</span>'):''):'Son ödeme günü girilmedi'}</div>${lim?`<div class="track"><div class="fill${use>.85?' hot':''}" style="width:${use*100}%"></div></div><div class="r-s">Kullanılabilir ${money(lim-debt)} / limit ${money(lim)}</div>`:''}</div><div class="r-r"><span class="${debt>0?'out':''}">${money(debt)}</span><button class="btn small" data-act="cardpay" data-id="${esc(c.id)}">Ödeme yap</button></div></div>`;
+    return `<div class="row"><div class="r-main" data-act="edit" data-id="${esc(c.id)}" role="button" tabindex="0" style="cursor:pointer"><div class="r-t">${esc(c.name)}</div><div class="r-s">${c.cutDay?'Kesim '+Number(c.cutDay)+' · ':''}${c.dueDay?'Son ödeme '+Number(c.dueDay)+'. gün'+(nd?(nd.days===0?' · <b class="out">bugün</b>':' · <span class="'+(nd.days<=3&&debt>0.5?'out':'')+'">'+nd.days+' gün kaldı</span>'):''):'Son ödeme günü girilmedi'}</div>${lim?`<div class="track"><div class="fill${use>.85?' hot':''}" style="width:${use*100}%"></div></div><div class="r-s">Kullanılabilir ${money(lim-debt)} / limit ${money(lim)}</div>`:''}</div><div class="r-r"><span class="${debt>0?'out':''}">${money(debt)}</span><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="btn small" data-act="carddebt" data-id="${esc(c.id)}">Borcu değiştir</button><button class="btn small" data-act="cardpay" data-id="${esc(c.id)}">Ödeme yap</button></div></div></div>`;
   }).join(''):'<div class="muted" style="padding:6px 0">Kartlarınızı ekleyin; kartla yaptığınız harcamalar borca eklenir, “Ödeme yap” ile düşer.</div>';
   h+='</section>'+viewStmts();
   h+=`<section class="card"><h2>Tam yedek</h2><div class="r-s" style="margin-bottom:10px">Verileriniz yalnızca bu telefonda duruyor. Tüm kayıtlarınızı tek dosyada saklayın ve dosyayı telefonun dışına (Drive, iCloud, e-posta, WhatsApp) gönderin. Yeni telefona geçtiğinizde bu dosyadan geri yüklersiniz.</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-act="backup">Yedek al</button><button class="btn" data-act="restorepick">Yedekten geri yükle</button></div><input type="file" id="restore-file" accept=".json,application/json" hidden><div class="r-s" id="restore-msg" style="margin-top:8px"></div></section>`;
@@ -1551,6 +1564,7 @@ document.addEventListener('click',async ev=>{
   else if(a==='add'){({txn:openTxn,account:openAccount,card:openCard,fixed:openFixed,person:openPerson}[arg])()}
   else if(a==='edit'){const it=S.items.get(id);if(!it)return;({txn:openTxn,account:openAccount,card:openCard,fixed:openFixed,person:openPerson,dentry:openEntry,cardline:openLine,expect:openExpect,cashmove:openMove,reserve:openReserve}[it.kind]||(()=>{}))(it)}
   else if(a==='pay')payFixed(id);
+  else if(a==='carddebt'){openCardDebt(S.items.get(id))}
   else if(a==='cardpay'){const d=BAL.card[id]?BAL.card[id].v:0;openTxn({type:'cardpay',target:id,amount:d>0?Math.round(d*100)/100:'',date:defDate()})}
   else if(a==='catf'){S.cat=id;S.filter='out';S.q='';S.tab='islem';refresh();window.scrollTo(0,0)}
   else if(a==='gomon'){S.ym=id;refresh();window.scrollTo(0,0)}
