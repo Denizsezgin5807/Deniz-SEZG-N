@@ -83,7 +83,7 @@ h1{font:700 30px/1 var(--font-display);letter-spacing:.02em;margin:0;text-transf
 .gn-up,.gn-dn{flex:1;display:flex;justify-content:center}.gn-up{align-items:flex-end;border-bottom:1px solid var(--muted)}.gn-dn{align-items:flex-start}
 .gn-dn .gb{border-radius:0 0 4px 4px}
 #themebtn{margin-left:6px;display:grid;place-items:center}@media (max-width:599px){#themebtn{display:none}}#themebtn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}.seg button{border:0;background:var(--surface);padding:9px 14px;cursor:pointer;font-weight:600;color:var(--muted)}.seg button+button{border-left:1px solid var(--line)}.seg button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+.tseg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}.tseg button{border:0;background:var(--surface);padding:9px 14px;cursor:pointer;font-weight:600;color:var(--muted)}.tseg button+button{border-left:1px solid var(--line)}.tseg button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
 /* bilgisayar: geniş ekran, kartlar yan yana */
 @media (min-width:1100px){
   .app{max-width:none;padding:0 12px}
@@ -1137,11 +1137,11 @@ function viewHesap(){
   h+='</section>'+viewStmts();
   h+=`<section class="card"><h2>Tam yedek</h2><div class="r-s" style="margin-bottom:10px">Verileriniz yalnızca bu telefonda duruyor. Tüm kayıtlarınızı tek dosyada saklayın ve dosyayı telefonun dışına (Drive, iCloud, e-posta, WhatsApp) gönderin. Yeni telefona geçtiğinizde bu dosyadan geri yüklersiniz.</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-act="backup">Yedek al</button><button class="btn" data-act="restorepick">Yedekten geri yükle</button></div><input type="file" id="restore-file" accept=".json,application/json" hidden><div class="r-s" id="restore-msg" style="margin-top:8px"></div></section>`;
   h+=`<section class="card"><h2>Excel (.xlsx)</h2><div class="r-s" style="margin-bottom:10px">${S.ym.slice(0,4)} yılı için: Aylık Matris (kategori × ay), her ayın gelir-gider sayfası, sabit ödemeler ve ödeme planları, hesaplar ve kartlar, kart borçları, alacaklar ve beklenen tahsilatlar tek dosyada, ayrı sayfalarda. Yılı üstteki ay oklarından değiştirirsiniz.</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-act="xlsx">Excel dosyası indir</button><button class="btn" data-act="export">CSV olarak dışa aktar</button></div><div class="r-s" id="xl-msg" style="margin-top:8px"></div></section>`;
-  h+=`<section class="card"><h2>Aylık rapor (PDF)</h2><div class="r-s" style="margin-bottom:10px">${ymLabel(S.ym)} için gelir, gider, kategoriler, kart borçları, tahsil edilmeyenler ve tüm işlemler tek dosyada. Ayı üstteki oklardan değiştirirsiniz.</div><button class="btn primary" data-act="pdf">PDF raporu indir</button></section>`;
+  h+=`<section class="card"><h2>PDF rapor</h2><div class="r-s" style="margin-bottom:10px">İstediğiniz ay, birkaç ay ya da tüm yıl için gelir, gider, kategoriler, kart borçları, tahsil edilmeyenler ve tüm işlemler tek dosyada.</div><button class="btn primary" data-act="pdf">PDF raporu indir</button></section>`;
   h+=syncCard();
   h+=lockCard();
   h+=`<section class="card"><h2>Uygulama</h2><div class="r-s" style="margin-bottom:10px">Üstte görünen ad: <b>${esc(appName())}</b>. ${S.items.size} kayıt bu cihazda saklanıyor.</div><button class="btn" data-act="rename">Adı değiştir</button></section>`;
-  const tm=themePref();h+=`<section class="card"><h2>Görünüm</h2><div class="r-s" style="margin-bottom:10px">Koyu veya açık renk. Otomatik seçilirse cihazın ayarına uyar. Bu ayar yalnızca bu cihazda geçerlidir.</div><div class="seg">${[['auto','Otomatik'],['light','Açık'],['dark','Koyu']].map(([k,l])=>`<button data-act="theme" data-arg="${k}" aria-pressed="${tm===k}">${l}</button>`).join('')}</div></section>`;
+  const tm=themePref();h+=`<section class="card"><h2>Görünüm</h2><div class="r-s" style="margin-bottom:10px">Koyu veya açık renk. Otomatik seçilirse cihazın ayarına uyar. Bu ayar yalnızca bu cihazda geçerlidir.</div><div class="tseg">${[['auto','Otomatik'],['light','Açık'],['dark','Koyu']].map(([k,l])=>`<button data-act="theme" data-arg="${k}" aria-pressed="${tm===k}">${l}</button>`).join('')}</div></section>`;
   return h;
 }
 
@@ -1341,7 +1341,7 @@ function viewGrafik(){
   h+=`<section class="card"><div class="sec-h"><h2>${yr} · aylık net</h2><b class="${net.reduce((a,b)=>a+b,0)<0?'out':'in'}">${money(net.reduce((a,b)=>a+b,0))}</b></div>
   <div class="gnet">${net.map((v,i)=>`<button class="gn${i===sel?' sel':''}" data-act="gsel" data-arg="${i}" aria-label="${MONTHS[i]} net ${money(v)}"><span class="gn-up">${v>0?`<span class="gb gin" style="height:${v/nm*100}%"></span>`:''}</span><span class="gn-dn">${v<0?`<span class="gb gout" style="height:${-v/nm*100}%"></span>`:''}</span><span class="gm">${MSH[i]}</span></button>`).join('')}</div>
   <div class="r-s" style="margin-top:6px">Yukarı çubuk: o ay kazancınız giderden fazla. Aşağı çubuk: gider fazla.</div></section>`;
-  h+=`<section class="card"><h2>Aylık rapor (PDF)</h2><div class="r-s" style="margin-bottom:10px">${ymLabel(S.ym)} için gelir, gider, kategoriler, kart borçları, tahsil edilmeyenler ve tüm işlemler tek dosyada.</div><button class="btn primary" data-act="pdf">PDF raporu indir</button></section>`;
+  h+=`<section class="card"><h2>PDF rapor</h2><div class="r-s" style="margin-bottom:10px">İstediğiniz ay, birkaç ay ya da tüm yıl için gelir, gider, kategoriler, kart borçları, tahsil edilmeyenler ve tüm işlemler tek dosyada.</div><button class="btn primary" data-act="pdf">PDF raporu indir</button></section>`;
   return h;
 }
 document.addEventListener('mouseover',ev=>{const b=ev.target.closest&&ev.target.closest('[data-act=gsel]');if(b)gSel(Number(b.dataset.arg))});
@@ -1367,22 +1367,24 @@ function pdfFromJpegs(pages){
   push(x+`trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xo}\n%%EOF`);
   const out=new Uint8Array(len);let o=0;parts.forEach(b=>{out.set(b,o);o+=b.length});return out;
 }
-async function makeReport(ym){
+async function makeReport(from,to){
+  const ym=from,yrFull=from.slice(5)==="01"&&to.slice(5)==="12"&&from.slice(0,4)===to.slice(0,4),multi=from!==to;
+  const PL=!multi?ymLabel(from):yrFull?from.slice(0,4)+" yılı":ymLabel(from)+" – "+ymLabel(to);
   try{await document.fonts.ready}catch(e){}
   const PW=1240,PH=1754,M=80,pages=[];let cv,g,y;
   const C={ink:'#121b23',mut:'#56667a',line:'#d3dbe1',in:'#0b7a52',out:'#bd321e',acc:'#0b5c8f',soft:'#edf0f2',warn:'#8f5b00'};
   const F=(w,s)=>`${w} ${s}px Inter, system-ui, -apple-system, 'Segoe UI', sans-serif`;
   const newPage=()=>{cv=document.createElement('canvas');cv.width=PW;cv.height=PH;g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,PW,PH);pages.push(cv);y=M;
-    g.fillStyle=C.mut;g.font=F(400,18);g.textAlign='left';g.fillText(appName()+' · '+ymLabel(ym)+' raporu',M,PH-40);g.textAlign='right';g.fillText('Sayfa '+pages.length,PW-M,PH-40);g.textAlign='left'};
+    g.fillStyle=C.mut;g.font=F(400,18);g.textAlign='left';g.fillText(appName()+' · '+PL+' raporu',M,PH-40);g.textAlign='right';g.fillText('Sayfa '+pages.length,PW-M,PH-40);g.textAlign='left'};
   const need=h=>{if(y+h>PH-90)newPage()};
   const fit=(t,w)=>{t=String(t||'');if(g.measureText(t).width<=w)return t;while(t.length>1&&g.measureText(t+'…').width>w)t=t.slice(0,-1);return t+'…'};
   const txt=(t,x,yy,o)=>{o=o||{};g.font=F(o.w||400,o.s||22);g.fillStyle=o.c||C.ink;g.textAlign=o.a||'left';g.fillText(o.max?fit(t,o.max):t,x,yy);g.textAlign='left'};
   const hline=()=>{g.fillStyle=C.line;g.fillRect(M,y,PW-2*M,2)};
   const heading=t=>{need(90);y+=26;txt(t.toLocaleUpperCase('tr'),M,y+24,{w:700,s:26,c:C.acc});y+=40;hline();y+=10};
   newPage();
-  const tx=monthTxns(ym),ins=tx.filter(x=>x.type==='in'),outs=tx.filter(x=>x.type==='out'),gi=sum(ins),go=sum(outs),unc=sum(ins.filter(x=>x.collected===false));
+  const tx=D.txns.filter(x=>{const m=x.date.slice(0,7);return m>=from&&m<=to}),ins=tx.filter(x=>x.type==='in'),outs=tx.filter(x=>x.type==='out'),gi=sum(ins),go=sum(outs),unc=sum(ins.filter(x=>x.collected===false));
   txt(appName().toLocaleUpperCase('tr'),M,y+44,{w:700,s:48});
-  txt(ymLabel(ym)+' · aylık rapor',M,y+86,{s:26,c:C.mut});
+  txt(PL+(multi?' · dönem raporu':' · aylık rapor'),M,y+86,{s:26,c:C.mut});
   txt('Oluşturma: '+new Date().toLocaleDateString('tr-TR'),PW-M,y+86,{s:20,c:C.mut,a:'right'});
   y+=120;
   const bw=(PW-2*M-3*20)/4;
@@ -1391,6 +1393,13 @@ async function makeReport(ym){
     txt(l,x+20,y+38,{w:600,s:18,c:C.mut});txt(money(v),x+20,y+84,{w:700,s:32,c,max:bw-40});
   });
   y+=130;
+  if(multi){
+    heading('Ay ay özet');
+    need(40);txt('Ay',M,y+26,{w:600,s:19,c:C.mut});[['Gelir',PW-M-440],['Gider',PW-M-220],['Net',PW-M]].forEach(([l,x])=>txt(l,x,y+26,{w:600,s:19,c:C.mut,a:'right'}));y+=40;
+    for(let m=from;m<=to;m=shiftYm(m,1)){const mt=tx.filter(x=>x.date.slice(0,7)===m),a=sum(mt.filter(x=>x.type==='in')),b=sum(mt.filter(x=>x.type==='out'));
+      need(42);txt(ymLabel(m),M,y+28);txt(money(a),PW-M-440,y+28,{a:'right',c:C.in});txt(money(b),PW-M-220,y+28,{a:'right',c:C.out});txt(money(a-b),PW-M,y+28,{a:'right',w:600,c:a-b<0?C.out:C.ink});y+=42}
+    need(46);hline();y+=6;txt('Toplam',M,y+30,{w:700});txt(money(gi),PW-M-440,y+30,{a:'right',w:700,c:C.in});txt(money(go),PW-M-220,y+30,{a:'right',w:700,c:C.out});txt(money(gi-go),PW-M,y+30,{a:'right',w:700,c:gi-go<0?C.out:C.ink});y+=46;
+  }
   const catTable=(title,list,col)=>{
     const tot=sum(list);if(!list.length)return;const cats={};list.forEach(x=>{const k=x.category||'Kategorisiz';cats[k]=(cats[k]||0)+num(x.amount)});
     const rows=Object.entries(cats).sort((a,b)=>b[1]-a[1]),top=rows[0][1];
@@ -1422,9 +1431,25 @@ async function makeReport(ym){
   for(const c of pages){const url=c.toDataURL('image/jpeg',0.9),b=atob(url.split(',')[1]),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);jp.push({w:PW,h:PH,data:u})}
   return pdfFromJpegs(jp);
 }
-async function exportPdf(){
+function openPdf(){
+  const ys=D.txns.map(x=>x.date.slice(0,7)).sort(),lo=ys.length&&ys[0]<curYm?ys[0]:curYm,hi=ys.length&&ys[ys.length-1]>curYm?ys[ys.length-1]:curYm;
+  const ms=[];for(let m=lo;m<=hi&&ms.length<240;m=shiftYm(m,1))ms.push(m);if(!ms.includes(S.ym)){ms.push(S.ym);ms.sort()}
+  const yrs=[...new Set(ms.map(m=>m.slice(0,4)))].reverse(),y=S.ym.slice(0,4);
+  const mopts=sel=>ms.map(m=>opt(m,ymLabel(m),sel)).join('');
+  openModal('PDF rapor',`<div class="lbl" style="margin-bottom:6px">Hızlı seçim</div>
+    <div class="chips" style="margin-bottom:12px"><button type="button" class="chip" data-act="pdfq" data-arg="ay">${esc(ymLabel(S.ym))}</button>${yrs.map(yy=>`<button type="button" class="chip" data-act="pdfq" data-arg="y${yy}">${yy} tüm yıl</button>`).join('')}</div>
+    <div class="grid2">${fld('Başlangıç ayı',`<select id="f-from">${mopts(S.ym)}</select>`,'f-from')}${fld('Bitiş ayı',`<select id="f-to">${mopts(S.ym)}</select>`,'f-to')}</div>
+    <div class="hint">Tek ay için ikisini aynı ay seçin. Birden fazla ay seçerseniz raporda ay ay özet tablosu da olur.</div>`,
+    {saveLabel:'PDF oluştur',onSave:async()=>{
+      let f=val('f-from'),t=val('f-to');if(!f||!t)return 'Ay seçin.';if(f>t)[f,t]=[t,f];
+      await exportPdf(f,t);
+    }});
+}
+async function exportPdf(from,to){
+  from=from||S.ym;to=to||from;
   toast('Rapor hazırlanıyor…');
-  try{const data=await makeReport(S.ym);await S.dl.save({filename:'Rapor-'+S.ym+'.pdf',data});toast('Rapor hazır')}
+  const fn='Rapor-'+(from===to?from:from.slice(5)==='01'&&to.slice(5)==='12'&&from.slice(0,4)===to.slice(0,4)?from.slice(0,4):from+'_'+to)+'.pdf';
+  try{const data=await makeReport(from,to);await S.dl.save({filename:fn,data});toast('Rapor hazır')}
   catch(e){if(e&&e.code==='declined')return;try{console.warn(e)}catch(_){}toast('Rapor oluşturulamadı.')}
 }
 
@@ -1694,7 +1719,8 @@ document.addEventListener('click',async ev=>{
   else if(a==='cashmove')openMove(arg?{dir:arg}:null);
   else if(a==='cashfix'){const cnt=cashCountTotal(D.cash),t=todayStr();await put({...keep(D.cash),id:D.cash.id,opening:cnt,since:t});toast('Başlangıç sayıma göre düzeltildi')}
   else if(a==='xlsx')exportXlsx();
-  else if(a==='pdf')exportPdf();
+  else if(a==='pdf')openPdf();
+  else if(a==='pdfq'){const f=$('#f-from'),t=$('#f-to');if(!f||!t)return;if(arg==='ay'){f.value=S.ym;t.value=S.ym}else{const yy=arg.slice(1),os=[...f.options].map(o=>o.value).filter(v=>v.slice(0,4)===yy);if(os.length){f.value=os[0];t.value=os[os.length-1]}}document.querySelectorAll('[data-act=pdfq]').forEach(b=>b.setAttribute('aria-pressed',String(b===el)))}
   else if(a==='gsel')gSel(Number(arg));
   else if(a==='addgoal')openGoal();
   else if(a==='editgoal'){const g=S.items.get(id);if(g)openGoal(g)}
