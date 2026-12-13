@@ -82,13 +82,14 @@ h1{font:700 30px/1 var(--font-display);letter-spacing:.02em;margin:0;text-transf
 .gnet{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;height:180px}
 .gn-up,.gn-dn{flex:1;display:flex;justify-content:center}.gn-up{align-items:flex-end;border-bottom:1px solid var(--muted)}.gn-dn{align-items:flex-start}
 .gn-dn .gb{border-radius:0 0 4px 4px}
+.toprow{display:flex;flex-direction:column;gap:14px}
 .py{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
 .py-t{background:var(--surface2);border-radius:10px;padding:10px 10px 9px;display:flex;flex-direction:column;gap:3px;min-width:0}
 .py-t b{font:700 clamp(17px,4.6vw,24px)/1.1 var(--font-display);letter-spacing:.01em;white-space:nowrap;border-radius:4px;transition:background-color .8s}
 .py-c{font-size:12px;font-weight:600}.py-t .lbl{font-size:11px;letter-spacing:.04em;white-space:nowrap}
-.fl-up{animation:flup 1s}.fl-dn{animation:fldn 1s}
-@keyframes flup{0%{background:color-mix(in srgb,var(--in) 35%,transparent)}100%{background:transparent}}
-@keyframes fldn{0%{background:color-mix(in srgb,var(--out) 35%,transparent)}100%{background:transparent}}
+.fl-up{animation:flup .7s}.fl-dn{animation:fldn .7s}
+@keyframes flup{0%{color:var(--in)}100%{color:inherit}}
+@keyframes fldn{0%{color:var(--out)}100%{color:inherit}}
 .live-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--in);margin-right:5px;vertical-align:1px;animation:pulse 1.6s infinite}
 @keyframes pulse{50%{opacity:.3}}
 #themebtn{margin-left:6px;display:grid;place-items:center}@media (max-width:599px){#themebtn{display:none}}#themebtn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
@@ -102,6 +103,8 @@ h1{font:700 30px/1 var(--font-display);letter-spacing:.02em;margin:0;text-transf
   #main.multi>*{break-inside:avoid;margin:0 0 16px;display:block}
   #main.multi>.hero,#main.multi>.banner,#main.multi>.wide{column-span:all}
   #main.multi>.hero{margin-bottom:16px}
+  .toprow{display:grid!important;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;align-items:stretch}
+  .toprow>.card{margin:0}
 }
 .card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
 .lbl{font-size:12px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
@@ -819,10 +822,9 @@ function viewOzet(){
   if(S.ym===curYm)D.cards.forEach(c=>{const d=BAL.card[c.id].v;if(d>0.5&&c.dueDay){const date=dueDate(S.ym,c.dueDay);dues.push({date,title:c.name+' kart ödemesi',sub:'Son ödeme günü',amount:d,late:date<todayStr(),act:'cardpay',id:c.id,btn:'Öde'})}});
   dues.sort((a,b)=>a.date.localeCompare(b.date));
   const totAcc=Object.values(BAL.acc).reduce((s,e)=>s+e.v,0),totDebt=Object.values(BAL.card).reduce((s,e)=>s+Math.max(e.v,0),0);
-  let h=welcomeCard()+`<section class="card hero"><div class="lbl">Net · ${ymLabel(S.ym)}</div><div class="big ${net<0?'out':''}">${money(net)}</div>
+  let h=welcomeCard()+`<div class="toprow wide"><section class="card hero"><div class="lbl">Net · ${ymLabel(S.ym)}</div><div class="big ${net<0?'out':''}">${money(net)}</div>
   <div class="two"><div><span class="lbl">Gelir</span><b class="in">${money(inc)}</b></div><div><span class="lbl">Gider</span><b class="out">${money(exp)}</b></div></div>
-  ${cmpLine()}${(pOut||pIn)?`<div class="foot"><span>Bekleyen sabit ödeme <b>${money(pOut)}</b></span>${pIn?`<span>Beklenen sabit gelir <b>${money(pIn)}</b></span>`:''}<span>Sabitler bitince net <b>${money(net+pIn-pOut)}</b></span></div>`:''}</section>`+qeForm(S.ym)+alertCards();
-  h+=piyasaCard();
+  ${cmpLine()}${(pOut||pIn)?`<div class="foot"><span>Bekleyen sabit ödeme <b>${money(pOut)}</b></span>${pIn?`<span>Beklenen sabit gelir <b>${money(pIn)}</b></span>`:''}<span>Sabitler bitince net <b>${money(net+pIn-pOut)}</b></span></div>`:''}</section>`+piyasaCard()+'</div>'+qeForm(S.ym)+alertCards();
   if(D.reserve.length){const rb=reserveBal();h+=`<section class="card" data-act="tab" data-arg="nakit" role="button" tabindex="0" style="cursor:pointer"><div class="sec-h"><h2>Evdeki birikim</h2><span class="r-s">Aç ›</span></div><div class="two"><div><span class="lbl">Türk lirası</span><b>${money(rb.TL)}</b></div><div><span class="lbl">Dolar · Euro</span><b style="font-size:16px">${fmtU('USD',rb.USD)} · ${fmtU('EUR',rb.EUR)}</b></div></div></section>`}
   h+=kartPlanCard();
   h+=faturaCard();
