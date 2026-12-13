@@ -293,7 +293,7 @@ function mergeInto(remote){
   let lc=false;const del={...S.deleted};
   Object.entries(remote.deleted).forEach(([id,ts])=>{if(!(num(del[id])>=num(ts)))del[id]=num(ts)});
   const rit=new Map();remote.items.forEach(x=>{if(x&&typeof x.id==='string'&&/^[\w-]{1,80}$/.test(x.id))rit.set(x.id,x)});
-  rit.forEach((x,id)=>{const l=S.items.get(id);if((!l&&!(num(del[id])>=num(x._ts)))||(l&&num(x._ts)>num(l._ts))){S.items.set(id,x);lc=true}});
+  rit.forEach((x,id)=>{const l=S.items.get(id);if((!l&&!(id in del&&num(del[id])>=num(x._ts)))||(l&&num(x._ts)>num(l._ts))){S.items.set(id,x);lc=true}});
   Object.entries(del).forEach(([id,ts])=>{const l=S.items.get(id);if(l&&num(l._ts)<=ts){S.items.delete(id);lc=true}});
   S.deleted=del;
   let push=S.items.size!==rit.size||Object.keys(del).length!==Object.keys(remote.deleted).length;
