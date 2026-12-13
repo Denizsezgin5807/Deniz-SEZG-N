@@ -827,6 +827,7 @@ function viewOzet(){
   ${cmpLine()}${(pOut||pIn)?`<div class="foot"><span>Bekleyen sabit ödeme <b>${money(pOut)}</b></span>${pIn?`<span>Beklenen sabit gelir <b>${money(pIn)}</b></span>`:''}<span>Sabitler bitince net <b>${money(net+pIn-pOut)}</b></span></div>`:''}</section>`+piyasaCard()+'</div>'+qeForm(S.ym)+alertCards();
   if(D.reserve.length){const rb=reserveBal();h+=`<section class="card" data-act="tab" data-arg="nakit" role="button" tabindex="0" style="cursor:pointer"><div class="sec-h"><h2>Evdeki birikim</h2><span class="r-s">Aç ›</span></div><div class="two"><div><span class="lbl">Türk lirası</span><b>${money(rb.TL)}</b></div><div><span class="lbl">Dolar · Euro</span><b style="font-size:16px">${fmtU('USD',rb.USD)} · ${fmtU('EUR',rb.EUR)}</b></div></div></section>`}
   h+=kartPlanCard();
+  h+=subCard(false);
   h+=faturaCard();
   h+=backupCard();
   h+=netCard();
@@ -1346,11 +1347,29 @@ function viewPlan(f){
   });
   return h+'</section>';
 }
+/* ---------- abonelik özeti ---------- */
+const SUB_CATS=['abonelik','telefon','internet','i̇nternet','üyelik','dijital','dijital abonelik'];
+const SUB_RE=/abone|üyelik|netflix|youtube|spotify|apple|icloud|disney|amazon prime|prime video|exxen|blu ?tv|gain|tabii|digitürk|digiturk|\btod\b|telefon|internet|i̇nternet|chatgpt|openai|microsoft 365|office 365|xbox|playstation|\bpsn\b|steam|canva|adobe|dropbox|onedrive|google one|youtube|deezer|s sport|ssport|bein/;
+const isSub=f=>{if(f.type==='in'||f.endYm)return false;if(f.sub===true)return true;if(f.sub===false)return false;
+  const c=String(f.category||'').toLocaleLowerCase('tr').trim(),n=String(f.name||'').toLocaleLowerCase('tr');
+  return SUB_CATS.includes(c)||(!/^fatura|elektrik|doğalgaz|su\b/.test(c)&&SUB_RE.test(n))};
+function subList(){return fixedFor(S.ym).filter(r=>isSub(r.f))}
+function subCard(full){
+  const rs=subList();if(!rs.length)return full?`<section class="card"><h2>Abonelikler</h2><div class="r-s">Sabit ödemelerinizde abonelik bulunamadı. Netflix, YouTube, telefon, internet gibi düzenli ödemeleri Sabit sekmesinden ekleyin.</div></section>`:'';
+  const m=rs.reduce((a,r)=>a+num(r.f.amount),0);
+  if(!full)return `<section class="card" data-act="tab" data-arg="sabit" role="button" tabindex="0" style="cursor:pointer"><div class="sec-h"><h2>Abonelikler</h2><b class="out">${money(m)}<span class="r-s" style="font-weight:400"> / ay</span></b></div><div class="r-s">${rs.length} abonelik · yılda <b>${money(m*12)}</b> ▸ detay</div></section>`;
+  const g={};rs.forEach(r=>{const k=r.f.category||'Diğer';(g[k]=g[k]||[]).push(r)});
+  const groups=Object.entries(g).sort((a,b)=>b[1].reduce((s,r)=>s+num(r.f.amount),0)-a[1].reduce((s,r)=>s+num(r.f.amount),0));
+  return `<section class="card"><div class="sec-h"><h2>Abonelikler</h2><b class="out">${money(m)}<span class="r-s" style="font-weight:400"> / ay</span></b></div>
+  <div class="two" style="margin:6px 0 4px"><div><span class="lbl">Aylık</span><b>${money(m)}</b></div><div><span class="lbl">Yıllık</span><b class="out">${money(m*12)}</b></div></div>
+  ${groups.map(([k,arr])=>{const t=arr.reduce((s,r)=>s+num(r.f.amount),0);return `<div class="dayh" style="display:flex;justify-content:space-between"><span>${esc(k)} · ${arr.length}</span><span>${money(t)} / ay</span></div>`+arr.map(r=>row(esc(r.f.name||k),'Her ayın '+Number(r.f.day||1)+'. günü'+(r.f.variable?' · tutar değişken':'')+' · yılda '+money(num(r.f.amount)*12),`<span>${money(r.f.amount)}</span>`,'edit',r.f.id)).join('')}).join('')}
+  <div class="r-s" style="margin-top:8px">Sabit ödemelerinizden abonelik, telefon ve internet gibi olanlar otomatik seçildi. Birine dokunup düzenleyebilirsiniz.</div></section>`;
+}
 function viewSabit(){
   const plans=D.fixed.filter(f=>f.endYm);
   if(S.plan){const f=D.fixed.find(x=>x.id===S.plan);if(f)return viewPlan(f);S.plan=''}
   const btns=plans.length?`<section class="card"><div class="lbl" style="margin-bottom:8px">Ödeme planları</div><div class="chips">${plans.map(f=>`<button class="chip" data-act="plan" data-id="${esc(f.id)}">${esc(f.name||'Plan')} · tablo</button>`).join('')}</div></section>`:'';
-  return btns+viewSabit0();
+  return btns+viewSabit0()+subCard(true);
 }
 
 function qeForm(ym){
