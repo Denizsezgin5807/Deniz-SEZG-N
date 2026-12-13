@@ -829,7 +829,7 @@ function viewOzet(){
   let h=welcomeCard()+`<div class="toprow wide"><section class="card hero"><div class="lbl">Net · ${ymLabel(S.ym)}</div><div class="big ${net<0?'out':''}">${money(net)}</div>
   <div class="two"><div><span class="lbl">Gelir</span><b class="in">${money(inc)}</b></div><div><span class="lbl">Gider</span><b class="out">${money(exp)}</b></div></div>
   ${cmpLine()}${(pOut||pIn)?`<div class="foot"><span>Bekleyen sabit ödeme <b>${money(pOut)}</b></span>${pIn?`<span>Beklenen sabit gelir <b>${money(pIn)}</b></span>`:''}<span>Sabitler bitince net <b>${money(net+pIn-pOut)}</b></span></div>`:''}</section>`+piyasaCard()+'</div>'+qeForm(S.ym)+alertCards();
-  if(D.reserve.length){const rb=reserveBal();h+=`<section class="card" data-act="tab" data-arg="nakit" role="button" tabindex="0" style="cursor:pointer"><div class="sec-h"><h2>Evdeki birikim</h2><span class="r-s">Aç ›</span></div><div class="two"><div><span class="lbl">Türk lirası</span><b>${money(rb.TL)}</b></div><div><span class="lbl">Dolar · Euro</span><b style="font-size:16px">${fmtU('USD',rb.USD)} · ${fmtU('EUR',rb.EUR)}</b></div></div></section>`}
+  if(D.reserve.length){const rb=reserveBal();h+=`<section class="card" data-act="tab" data-arg="nakit" role="button" tabindex="0" style="cursor:pointer"><div class="sec-h"><h2>Evdeki birikim</h2><span class="r-s">Aç ›</span></div><div class="two"><div><span class="lbl">Toplam değer</span><b data-lv="tot">${money(reserveTL())}</b></div><div><span class="lbl">Türk lirası</span><b>${money(rb.TL)}</b></div></div></section>`}
   h+=kartPlanCard();
   h+=subCard(false);
   h+=faturaCard();
@@ -1032,7 +1032,7 @@ async function exportXlsx(){
     ar.push([]);ar.push(['HAREKETLER'],['Kişi','Tarih','Tutar','Not']);
     [...D.dentries].sort((a,b)=>a.date.localeCompare(b.date)).forEach(e=>ar.push([(D.persons.find(q=>q.id===e.personId)||{}).name||'',fd(e.date),e.amount,e.note||e.desc||'']));
     add('Alacaklar',ar,[22,16,16,16,16])}
-  if(D.reserve.length){const b=reserveBal();add('Evdeki Birikim',[['Tarih','Hareket','Cinsi','Miktar','Not'],...[...D.reserve].sort((a,c)=>a.date.localeCompare(c.date)).map(r=>[fd(r.date),r.dir==='out'?'Çıkarıldı':'Eklendi',(UNITS.find(u=>u[0]===(r.unit||'TL'))||[0,'TL'])[1],(r.dir==='out'?-1:1)*num(r.amount),r.note||'']),[],['TOPLAM TL','','',b.TL],['TOPLAM Dolar','','',b.USD],['TOPLAM Euro','','',b.EUR]],[14,18,16,14,34])}
+  if(D.reserve.length){const b=reserveBal();add('Evdeki Birikim',[['Tarih','Hareket','Cinsi','Miktar','Not'],...[...D.reserve].sort((a,c)=>a.date.localeCompare(c.date)).map(r=>[fd(r.date),r.dir==='out'?'Çıkarıldı':'Eklendi',(UNITS.find(u=>u[0]===(r.unit||'TL'))||[0,'TL'])[1],(r.dir==='out'?-1:1)*num(r.amount),r.note||'']),[],['TOPLAM TL','','',b.TL],['TOPLAM Dolar','','',b.USD],['TOPLAM Euro','','',b.EUR],...UNITS.filter(([u])=>isGold(u)&&b[u]).map(([u,t])=>['TOPLAM '+t,'','',b[u]])],[14,18,16,14,34])}
   // 7) Beklenen tahsilatlar
   if(D.expects.length){add('Beklenen Tahsilat',[['Kimden','Tutar','Beklenen tarih','Durum','Nasıl','Kategori','Açıklama'],...D.expects.map(e=>[e.from||'',num(e.amount),fd(e.due),e.status==='done'?'Tahsil edildi':'Beklemede',e.via==='cash'?'Nakit':(e.accName||''),e.category||'',e.note||''])],[24,14,14,14,18,22,30])}
   try{const buf=X.write(wb,{bookType:'xlsx',type:'array'});await S.dl.save({filename:'Kasa-Defteri-'+yr+'.xlsx',data:buf});if(msg)msg.textContent='';toast('Excel dosyası hazır')}
@@ -1090,20 +1090,29 @@ function openMove(m){
     await put({...keep(m),id:m.id||nid('move'),kind:'cashmove',dir:radVal('dir')||'in',amount:amt,date:val('f-date'),acc:val('f-acc'),note:val('f-note').trim(),created:m.created||Date.now()})}});
 }
 /* ---------- yedek para (evde / kenarda tutulan) ---------- */
-const UNITS=[['TL','Türk lirası'],['USD','Dolar'],['EUR','Euro']];
+const UNITS=[['TL','Türk lirası'],['USD','Dolar'],['EUR','Euro'],['G24','Gram altın (24 ayar)'],['G22','22 ayar altın / bilezik (gram)'],['CEY','Çeyrek altın'],['YAR','Yarım altın'],['TAM','Tam altın'],['ATA','Ata / Cumhuriyet altını']];
+const GOLD={G24:.995,G22:.916,CEY:1.75*.916,YAR:3.5*.916,TAM:7.016*.916,ATA:7.216*.916};
+const isGold=u=>u in GOLD;
 const nfU=new Intl.NumberFormat('tr-TR',{maximumFractionDigits:2});
-const fmtU=(u,v)=>u==='TL'?money(v):u==='USD'?'$'+nfU.format(v):u==='EUR'?'€'+nfU.format(v):nfU.format(v)+' gr altın';
-function reserveBal(){const b={TL:0,USD:0,EUR:0};D.reserve.forEach(r=>{b[r.unit||'TL']=(b[r.unit||'TL']||0)+(r.dir==='out'?-1:1)*num(r.amount)});return b}
+const fmtU=(u,v)=>u==='TL'?money(v):HIDE&&!_noMask?'•••':u==='USD'?'$'+nfU.format(v):u==='EUR'?'€'+nfU.format(v):u==='G24'||u==='G22'?nfU.format(v)+' gr':nfU.format(v)+' adet';
+function reserveBal(){const b={};UNITS.forEach(([u])=>b[u]=0);D.reserve.forEach(r=>{b[r.unit||'TL']=(b[r.unit||'TL']||0)+(r.dir==='out'?-1:1)*num(r.amount)});return b}
 function viewYedek(){
-  const b=reserveBal();
-  let h=`<section class="card hero"><div class="lbl">Evdeki birikim</div><div class="big ${b.TL<0?'out':''}">${money(b.TL)}</div>
-  <div class="two" style="grid-template-columns:1fr 1fr"><div><span class="lbl">Dolar</span><b>${fmtU('USD',b.USD)}</b></div><div><span class="lbl">Euro</span><b>${fmtU('EUR',b.EUR)}</b></div></div>
-  <div class="r-s" style="margin-top:10px">${D.fx&&(D.fx.usd||D.fx.eur)?'Hepsinin TL karşılığı <b>'+money(reserveTL())+'</b> · $1 = '+money(num(D.fx.usd))+' · €1 = '+money(num(D.fx.eur)):'Dolar ve euro karşılığını görmek için kuru girin.'}</div><button class="btn small" data-act="fxset" style="margin-top:8px">Kur gir / güncelle</button></section>`;
-  UNITS.forEach(([u,t])=>{
+  pyStart();
+  const b=reserveBal(),o=pyVals(),hasFx=Object.keys(b).some(u=>u!=='TL'&&b[u]);
+  const held=UNITS.filter(([u])=>u!=='TL'&&b[u]);
+  let h=`<section class="card hero"><div class="lbl">Birikimlerin toplam değeri${o?' · canlı':''}</div><div class="big" data-lv="tot">${money(reserveTL())}</div>
+  ${hasFx&&o?`<div class="r-s" style="margin:-6px 0 12px">Son 24 saatte <b data-lv="chg" class="num ${reserveChg()>=0?'in':'out'}">${(reserveChg()>=0?'▲ ':'▼ ')+money(Math.abs(reserveChg()))}</b></div>`:''}
+  <div class="row" style="padding-top:4px"><div class="r-main"><div class="r-t">Türk lirası</div></div><div class="r-r"><b>${money(b.TL)}</b></div></div>
+  ${held.map(([u,t])=>`<div class="row"><div class="r-main"><div class="r-t">${esc(t)}</div><div class="r-s">${fmtU(u,b[u])}${fxPct(u)?` · <span class="${fxPct(u)>=0?'in':'out'}">${fxPct(u)>=0?'▲':'▼'} %${Math.abs(fxPct(u)*100).toLocaleString('tr-TR',{maximumFractionDigits:2})}</span>`:''}</div></div><div class="r-r"><b data-lv="${u}|${b[u]}">${money(b[u]*fxRate(u))}</b></div></div>`).join('')}
+  <div class="r-s" style="margin-top:10px">${o?'Dolar, euro ve altın değerleri canlı piyasa fiyatıyla hesaplanır. Altın değeri saf altın fiyatına göredir; kuyumcu fiyatı biraz farklı olur.':'Canlı fiyatlar alınamadı; girdiğiniz kur kullanılıyor.'}</div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn small primary" data-act="resadd" data-arg="in|G24">＋ Altın ekle</button><button class="btn small primary" data-act="resadd" data-arg="in|USD">＋ Döviz ekle</button><button class="btn small" data-act="fxset">Kur gir</button></div></section>`;
+  UNITS.filter(([u])=>['TL','USD','EUR'].includes(u)||D.reserve.some(r=>(r.unit||'TL')===u)).forEach(([u,t])=>{
     const rs=D.reserve.filter(r=>(r.unit||'TL')===u).sort((a,c)=>c.date.localeCompare(a.date)||num(c.created)-num(a.created));
-    h+=`<section class="card"><div class="sec-h"><h2>${t}</h2><b class="${b[u]<0?'out':''}">${fmtU(u,b[u])}</b></div>
-    <div style="display:flex;gap:8px;margin-bottom:6px"><button class="btn small primary" data-act="resadd" data-arg="in|${u}" style="flex:1">＋ ${u==='TL'?'TL':u==='USD'?'Dolar':'Euro'} ekle</button><button class="btn small" data-act="resadd" data-arg="out|${u}" style="flex:1">− Çıkar</button></div>`+
-    (rs.length?rs.slice(0,15).map(r=>`<div class="row" data-act="edit" data-id="${esc(r.id)}" role="button" tabindex="0" style="cursor:pointer"><div class="r-main"><div class="r-t">${r.dir==='out'?'Çıkarıldı':'Eklendi'}${r.note?' · '+esc(r.note):''}</div><div class="r-s">${fmtD(r.date)}</div></div><div class="r-r"><span class="${r.dir==='out'?'out':'in'}">${r.dir==='out'?'−':'+'}${fmtU(u,num(r.amount))}</span></div></div>`).join('')+(rs.length>15?`<div class="r-s" style="padding-top:6px">Son 15 hareket gösteriliyor.</div>`:''):`<div class="muted" style="padding:6px 0">Henüz ${t} birikimi eklenmedi. Şu an evde ne kadar varsa "ekle" ile girin.</div>`)+`</section>`;
+    const lab=u==='TL'?'TL':u==='USD'?'Dolar':u==='EUR'?'Euro':'Altın';
+    h+=`<section class="card"><div class="sec-h"><h2>${esc(t)}</h2><b class="${b[u]<0?'out':''}">${fmtU(u,b[u])}</b></div>
+    ${u!=='TL'&&b[u]?`<div class="r-s" style="margin:-2px 0 8px">Şu anki değeri <b data-lv="${u}|${b[u]}">${money(b[u]*fxRate(u))}</b></div>`:''}
+    <div style="display:flex;gap:8px;margin-bottom:6px"><button class="btn small primary" data-act="resadd" data-arg="in|${u}" style="flex:1">＋ ${lab} ekle</button><button class="btn small" data-act="resadd" data-arg="out|${u}" style="flex:1">− Çıkar</button></div>`+
+    (rs.length?rs.slice(0,15).map(r=>`<div class="row" data-act="edit" data-id="${esc(r.id)}" role="button" tabindex="0" style="cursor:pointer"><div class="r-main"><div class="r-t">${r.dir==='out'?'Çıkarıldı':'Eklendi'}${r.note?' · '+esc(r.note):''}</div><div class="r-s">${fmtD(r.date)}</div></div><div class="r-r"><span class="${r.dir==='out'?'out':'in'}">${r.dir==='out'?'−':'+'}${fmtU(u,num(r.amount))}</span></div></div>`).join('')+(rs.length>15?`<div class="r-s" style="padding-top:6px">Son 15 hareket gösteriliyor.</div>`:''):`<div class="muted" style="padding:6px 0">Henüz ${esc(t)} birikimi eklenmedi.</div>`)+`</section>`;
   });
   return h;
 }
@@ -1112,15 +1121,18 @@ function openReserve(r){
   openModal(r.id?'Birikim hareketini düzenle':(r.dir==='out'?'Birikimden çıkar':'Birikime ekle'),
     `${radio('dir',[['in','Ekledim'],['out','Çıkardım']],r.dir||'in','two2')}
     ${fld('Cinsi',`<select id="f-unit">${UNITS.map(([u,t])=>opt(u,t,r.unit||'TL')).join('')}</select>`,'f-unit')}
-    ${fld('Miktar',inp('f-amt',amtStr(r.amount),'inputmode="decimal" autocomplete="off" placeholder="0"'),'f-amt')}
+    ${fld('Miktar (gram altında gram, çeyrek/yarım/tam altında adet)',inp('f-amt',amtStr(r.amount),'inputmode="decimal" autocomplete="off" placeholder="0"'),'f-amt')}
     ${fld('Tarih',inp('f-date',r.date||todayStr(),'type="date"'),'f-date')}
     ${fld('Not',inp('f-note',r.note||'','autocomplete="off" placeholder="Örn: aylık biriktirdim"'),'f-note')}`,
     {onDelete:r.id?()=>del(r.id):null,onSave:async()=>{const a=parseAmt(val('f-amt'));if(!(a>0))return 'Miktarı girin.';if(!val('f-date'))return 'Tarihi seçin.';
       await put({...keep(r),id:r.id||nid('res'),kind:'reserve',dir:radVal('dir')||'in',unit:val('f-unit'),amount:a,date:val('f-date'),note:val('f-note').trim(),created:r.created||Date.now()})}});
 }
 /* ---------- kur ve net durum ---------- */
-function fxRate(u){return u==='USD'?num(D.fx&&D.fx.usd):u==='EUR'?num(D.fx&&D.fx.eur):1}
-function reserveTL(){const b=reserveBal();return b.TL+b.USD*fxRate('USD')+b.EUR*fxRate('EUR')}
+function fxRate(u){const o=pyVals();if(u==='USD')return o&&o.usd?o.usd.v:num(D.fx&&D.fx.usd);if(u==='EUR')return o&&o.eur?o.eur.v:num(D.fx&&D.fx.eur);if(isGold(u))return o&&o.gold?o.gold.v*GOLD[u]:num(D.fx&&D.fx.gold)*GOLD[u];return 1}
+function fxPct(u){const o=pyVals();if(!o)return 0;return u==='USD'?(o.usd||{}).p||0:u==='EUR'?(o.eur||{}).p||0:isGold(u)?(o.gold||{}).p||0:0}
+function reserveTL(){const b=reserveBal();return Object.keys(b).reduce((a,u)=>a+b[u]*fxRate(u),0)}
+function reserveChg(){const b=reserveBal();return Object.keys(b).reduce((a,u)=>{const v=b[u]*fxRate(u),p=fxPct(u);return a+(p?v-v/(1+p):0)},0)}
+function liveTot(){document.querySelectorAll('[data-lv]').forEach(e=>{const k=e.dataset.lv;if(k==='tot')e.textContent=money(reserveTL());else if(k==='chg'){const c=reserveChg();e.textContent=(c>=0?'▲ ':'▼ ')+money(Math.abs(c));e.className='num '+(c>=0?'in':'out')}else{const [u,q]=k.split('|');e.textContent=money((parseFloat(q)||0)*fxRate(u))}})}
 /* ---------- canlı piyasa: dolar, euro, gram altın (Binance herkese açık veri akışı) ---------- */
 const PY={t:{},ws:null,poll:null,last:0,err:false,retry:0};
 const PYS={usdttry:'USDTTRY',eurusdt:'EURUSDT',paxgusdt:'PAXGUSDT'};
@@ -1148,6 +1160,7 @@ function pyPaint(){
     const nv=fx2.format(x.v);if(e.textContent!==nv){const up=parseFloat(e.dataset.v||0)<x.v;e.textContent=nv;if(e.dataset.v){e.classList.remove('fl-up','fl-dn');void e.offsetWidth;e.classList.add(up?'fl-up':'fl-dn')}e.dataset.v=x.v}
     if(c){c.textContent=(x.p>=0?'▲ %':'▼ %')+Math.abs(x.p*100).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2});c.className='py-c num '+(x.p>=0?'in':'out')}}
   const st=document.getElementById('py-st');if(st)st.innerHTML=pyStatus();
+  liveTot();
 }
 async function pyRest(){
   try{const r=await fetch('https://data-api.binance.vision/api/v3/ticker/24hr?symbols='+encodeURIComponent(JSON.stringify(Object.values(PYS))),{cache:'no-store'});
@@ -1171,7 +1184,7 @@ function pyWs(){
 }
 function pyFallback(){if(!PY.poll&&!document.hidden)PY.poll=setInterval(pyRest,5000)}
 function pyStop(){clearInterval(PY.poll);PY.poll=null;if(PY.ws){const w=PY.ws;PY.ws=null;try{w.close()}catch(e){}}}
-document.addEventListener('visibilitychange',()=>{if(document.hidden)pyStop();else if(document.getElementById('py-st'))pyStart()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pyStop();else if(document.getElementById('py-st')||document.querySelector('[data-lv]'))pyStart()});
 function openFx(){
   const f=D.fx||{};
   openModal('Güncel kur',`${fld('1 Dolar kaç TL',inp('f-usd',amtStr(f.usd),'inputmode="decimal" autocomplete="off" placeholder="Örn: 35,50"'),'f-usd')}${fld('1 Euro kaç TL',inp('f-eur',amtStr(f.eur),'inputmode="decimal" autocomplete="off" placeholder="Örn: 38,20"'),'f-eur')}${pyVals()?'<button type="button" class="btn small" data-act="fxlive" style="margin-bottom:8px">Güncel piyasa kurunu yaz</button>':''}<div class="hint">Dolar ve euro birikiminin TL karşılığı ile net durum bu kura göre hesaplanır.</div>`,
