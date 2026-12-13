@@ -1786,9 +1786,10 @@ async function bioSetup(){
     lsSet(BIOK,b64u(c.rawId));toast(bioName()+' açıldı');refresh();
   }catch(e){toast(e&&e.name==='NotAllowedError'?'İptal edildi.':bioName()+' bu cihazda açılamadı.')}
 }
+let bioAC=null;
 async function bioCheck(){
   const id=lsGet(BIOK);if(!id)return false;
-  try{const r=await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),allowCredentials:[{type:'public-key',id:ub64(id),transports:['internal','hybrid']}],userVerification:'required',timeout:60000}});return !!r}
+  try{if(bioAC)bioAC.abort();bioAC=new AbortController();const r=await navigator.credentials.get({signal:bioAC.signal,publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),allowCredentials:[{type:'public-key',id:ub64(id),transports:['internal','hybrid']}],userVerification:'required',timeout:60000}});return !!r}
   catch(e){return false}
 }
 function lockCard(){
@@ -1814,12 +1815,13 @@ function showLock(){
   const inpEl=lockEl.querySelector('#lk-pin'),msg=lockEl.querySelector('#lk-msg');
   const tryOpen=async()=>{if(await pinHash(inpEl.value)===lsGet(PINK)){lockEl.remove();lockEl=null;badTries=0}else{badTries++;inpEl.value='';msg.textContent='PIN yanlış.';if(badTries>=3)lockEl.querySelector('#lk-reset').hidden=false}};
   lockEl.querySelector('#lk-go').addEventListener('click',tryOpen);
-  const bb=lockEl.querySelector('#lk-bio');if(bb)bb.addEventListener('click',async()=>{if(await bioCheck()){if(lockEl){lockEl.remove();lockEl=null;badTries=0}}else msg.textContent=bioName()+' doğrulanamadı. PIN girin.'});
+  const bb=lockEl.querySelector('#lk-bio'),bioGo=async auto=>{if(await bioCheck()){if(lockEl){lockEl.remove();lockEl=null;badTries=0}}else if(!auto&&lockEl)msg.textContent=bioName()+' doğrulanamadı. PIN girin.'};
+  if(bb){bb.addEventListener('click',()=>bioGo(false));bb.addEventListener('autobio',()=>bioGo(true));if(!document.hidden)setTimeout(()=>{if(lockEl&&!document.hidden)bioGo(true)},350)}
   inpEl.addEventListener('keydown',e=>{if(e.key==='Enter')tryOpen()});
   lockEl.querySelector('#lk-reset').addEventListener('click',()=>{lsSet(PINK,null);lsSet(BIOK,null);lockEl.remove();lockEl=null;badTries=0;refresh()});
   if(!lsGet(BIOK))setTimeout(()=>inpEl.focus(),50);
 }
-document.addEventListener('visibilitychange',()=>{if(document.hidden)hiddenAt=Date.now();else if(hiddenAt&&Date.now()-hiddenAt>60000)showLock()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)hiddenAt=Date.now();else if(hiddenAt&&Date.now()-hiddenAt>60000)showLock();else if(lockEl&&lsGet(BIOK)){const b=lockEl.querySelector('#lk-bio');if(b)setTimeout(()=>{if(lockEl)b.dispatchEvent(new CustomEvent('autobio'))},350)}});
 showLock();
 /* ---------- olaylar ---------- */
 document.addEventListener('click',async ev=>{
