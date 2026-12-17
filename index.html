@@ -1387,15 +1387,15 @@ const isSub=f=>{if(f.type==='in'||f.endYm)return false;if(f.sub===true)return tr
   return SUB_CATS.includes(c)||(!/^fatura|elektrik|doğalgaz|su\b/.test(c)&&SUB_RE.test(n))};
 function subList(){return fixedFor(S.ym).filter(r=>isSub(r.f))}
 function subCard(full){
-  const rs=subList();if(!rs.length)return full?`<section class="card"><h2>Abonelikler</h2><div class="r-s">Sabit ödemelerinizde abonelik bulunamadı. Netflix, YouTube, telefon, internet gibi düzenli ödemeleri Sabit sekmesinden ekleyin.</div></section>`:'';
+  const rs=subList();if(!rs.length)return full?`<section class="card"><div class="sec-h"><h2>Abonelikler</h2><button class="btn small primary" data-act="subadd">＋ Abonelik ekle</button></div><div class="r-s">Henüz abonelik yok. Netflix, YouTube, Spotify, telefon, internet gibi her ay ödediklerinizi <b>＋ Abonelik ekle</b> ile ekleyin.</div></section>`:'';
   const m=rs.reduce((a,r)=>a+num(r.f.amount),0);
   if(!full)return `<section class="card" data-act="tab" data-arg="sabit" role="button" tabindex="0" style="cursor:pointer"><div class="sec-h"><h2>Abonelikler</h2><b class="out">${money(m)}<span class="r-s" style="font-weight:400"> / ay</span></b></div><div class="r-s">${rs.length} abonelik · yılda <b>${money(m*12)}</b> ▸ detay</div></section>`;
   const g={};rs.forEach(r=>{const k=r.f.category||'Diğer';(g[k]=g[k]||[]).push(r)});
   const groups=Object.entries(g).sort((a,b)=>b[1].reduce((s,r)=>s+num(r.f.amount),0)-a[1].reduce((s,r)=>s+num(r.f.amount),0));
-  return `<section class="card"><div class="sec-h"><h2>Abonelikler</h2><b class="out">${money(m)}<span class="r-s" style="font-weight:400"> / ay</span></b></div>
+  return `<section class="card"><div class="sec-h"><h2>Abonelikler</h2><button class="btn small primary" data-act="subadd">＋ Abonelik ekle</button></div>
   <div class="two" style="margin:6px 0 4px"><div><span class="lbl">Aylık</span><b>${money(m)}</b></div><div><span class="lbl">Yıllık</span><b class="out">${money(m*12)}</b></div></div>
-  ${groups.map(([k,arr])=>{const t=arr.reduce((s,r)=>s+num(r.f.amount),0);return `<div class="dayh" style="display:flex;justify-content:space-between"><span>${esc(k)} · ${arr.length}</span><span>${money(t)} / ay</span></div>`+arr.map(r=>row(esc(r.f.name||k),'Her ayın '+Number(r.f.day||1)+'. günü'+(r.f.variable?' · tutar değişken':'')+' · yılda '+money(num(r.f.amount)*12),`<span>${money(r.f.amount)}</span>`,'edit',r.f.id)).join('')}).join('')}
-  <div class="r-s" style="margin-top:8px">Sabit ödemelerinizden abonelik, telefon ve internet gibi olanlar otomatik seçildi. Birine dokunup düzenleyebilirsiniz.</div></section>`;
+  ${groups.map(([k,arr])=>{const t=arr.reduce((s,r)=>s+num(r.f.amount),0);return `<div class="dayh" style="display:flex;justify-content:space-between"><span>${esc(k)} · ${arr.length}</span><span>${money(t)} / ay</span></div>`+arr.map(r=>row(esc(r.f.name||k),'Her ayın '+Number(r.f.day||1)+'. günü'+(r.f.variable?' · tutar değişken':'')+' · yılda '+money(num(r.f.amount)*12),`<span style="display:flex;align-items:center;gap:8px"><span>${money(r.f.amount)}</span><button type="button" class="btn small" data-act="subdel" data-id="${esc(r.f.id)}">Sil</button></span>`,'edit',r.f.id)).join('')}).join('')}
+  <div class="r-s" style="margin-top:8px">Değiştirmek için aboneliğe dokunun. <b>Sil</b> ile tamamen kaldırılır (hemen ardından “Geri al” çıkar). Silmeden sadece bu listeden çıkarmak için aboneliğe dokunup “Abonelik listesinde göster” işaretini kaldırın.</div></section>`;
 }
 const kindName={txn:'İşlem',fixed:'Sabit ödeme',card:'Kart',account:'Hesap',person:'Kişi',dentry:'Alacak kaydı',reserve:'Birikim',expect:'Beklenen tahsilat',goal:'Hedef',cardline:'Kart harcaması',budget:'Bütçe',cashmove:'Nakit hareketi',cardstmt:'Kart ekstresi'};
 function trashLabel(x){return x.kind==='txn'?(x.category||(x.type==='in'?'Gelir':x.type==='cardpay'?'Kart ödemesi':'Gider'))+(x.note?' · '+x.note:''):(x.name||x.note||x.category||kindName[x.kind]||'Kayıt')}
@@ -1732,10 +1732,10 @@ function openCard(c){
       await put({...keep(c),id:c.id||nid('card'),kind:'card',name,owner:val('f-ownnew').trim()||radVal('own'),limit:lim,debt,since:val('f-since')||todayStr(),cutDay:Number(val('f-cut'))||0,dueDay:Number(val('f-due'))||0,created:c.created||Date.now()});
     }});
 }
-function openFixed(f){
+function openFixed(f,ttl){
   f=f||{};const type=f.type||'out';
   const cur={category:f.category||'',source:f.source||''};
-  openModal(f.id?'Sabit ödemeyi düzenle':'Yeni sabit ödeme',
+  openModal(ttl||(f.id?(isSub(f)?'Aboneliği düzenle':'Sabit ödemeyi düzenle'):'Yeni sabit ödeme'),
     `${radio('ftype',[['out','Gider'],['in','Gelir']],type,'two2')}
     ${fld('Adı',inp('f-name',f.name||'','autocomplete="off" placeholder="Araç kredisi taksiti"'),'f-name')}
     ${fld('Aylık tutar (₺)',inp('f-amt',amtStr(f.amount),'inputmode="decimal" placeholder="0"'),'f-amt')}
@@ -1745,12 +1745,13 @@ function openFixed(f){
     <div id="dyn"></div>
     <div class="fld chk"><input type="checkbox" id="f-auto"${f.auto?' checked':''}><label for="f-auto">Otomatik ödeme: her ay kendiliğinden işlensin</label></div>
     <div class="fld chk"><input type="checkbox" id="f-var"${f.variable?' checked':''}><label for="f-var">Tutar her ay değişiyor: otomatik işlenmez, gününde siz girersiniz</label></div>
-    <div class="fld chk"><input type="checkbox" id="f-act"${f.active===false?'':' checked'}><label for="f-act">Aktif</label></div>`,
+    <div class="fld chk"><input type="checkbox" id="f-act"${f.active===false?'':' checked'}><label for="f-act">Aktif</label></div>
+    <div class="fld chk"><input type="checkbox" id="f-sub"${isSub(f)?' checked':''}><label for="f-sub">Abonelik listesinde göster</label></div>`,
     {onDelete:f.id?()=>del(f.id):null,onSave:async()=>{
       const name=val('f-name').trim(),amt=parseAmt(val('f-amt')),startD=val('f-start')||defDate(),endD=val('f-end'),day=Number(val('f-day'))||Number(startD.slice(8,10));
       if(!name)return 'Ödemenin adını yazın.';if(!(amt>0))return 'Tutarı girin.';if(!(day>=1&&day<=31))return 'Ayın günü 1 ile 31 arasında olmalı.';if(endD&&endD<startD)return 'Bitiş tarihi başlangıçtan önce olamaz.';
       const t=document.querySelector('input[name=ftype]:checked').value;
-      await put({...keep(f),id:f.id||nid('fix'),kind:'fixed',type:t,name,amount:amt,day,category:val('f-cat'),source:val('f-src'),startYm:startD.slice(0,7),endYm:endD?endD.slice(0,7):'',startDate:startD,endDate:endD,active:$('#f-act').checked,auto:$('#f-auto').checked&&t==='out',variable:$('#f-var').checked,autoUpto:($('#f-auto').checked&&t==='out')?(f.auto&&f.autoUpto?f.autoUpto:shiftYm(curYm,-1)):'',created:f.created||Date.now()});
+      await put({...keep(f),id:f.id||nid('fix'),kind:'fixed',type:t,name,amount:amt,day,category:val('f-cat'),source:val('f-src'),startYm:startD.slice(0,7),endYm:endD?endD.slice(0,7):'',startDate:startD,endDate:endD,active:$('#f-act').checked,sub:$('#f-sub').checked,auto:$('#f-auto').checked&&t==='out',variable:$('#f-var').checked,autoUpto:($('#f-auto').checked&&t==='out')?(f.auto&&f.autoUpto?f.autoUpto:shiftYm(curYm,-1)):'',created:f.created||Date.now()});
     }});
   const sync=reset=>{
     const t=document.querySelector('input[name=ftype]:checked').value,dyn=$('#dyn');
@@ -1940,6 +1941,8 @@ document.addEventListener('click',async ev=>{
   else if(a==='mcell'){const [ym,t,c]=id.split('|');S.ym=ym;if(!t){S.tab='ozet'}else{S.tab='islem';S.filter=t;S.cat=c==='Kategorisiz'?'':c;S.q=''}refresh();window.scrollTo(0,0)}
   else if(a==='mon'){S.ym=arg==='today'?curYm:shiftYm(S.ym,Number(arg));refresh()}
   else if(a==='filter'){S.filter=arg;refresh()}
+  else if(a==='subadd'){openFixed({type:'out',category:'Abonelik',sub:true},'Yeni abonelik')}
+  else if(a==='subdel'){const f=S.items.get(id);if(f&&confirm('"'+(f.name||'Abonelik')+'" silinsin mi?')){await del(id);toastUndo([id])}}
   else if(a==='add'){({txn:openTxn,account:openAccount,card:openCard,fixed:openFixed,person:openPerson}[arg])()}
   else if(a==='edit'){const it=S.items.get(id);if(!it)return;({txn:openTxn,account:openAccount,card:openCard,fixed:openFixed,person:openPerson,dentry:openEntry,cardline:openLine,expect:openExpect,cashmove:openMove,reserve:openReserve}[it.kind]||(()=>{}))(it)}
   else if(a==='pay')payFixed(id);
